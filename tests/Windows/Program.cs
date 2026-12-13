@@ -97,6 +97,7 @@ static class Program
             File.Delete(partial);
             File.Delete(repaired);
             File.Delete(output);
+            if (Directory.Exists("build")) File.Copy(video, Path.Combine("build", "Sample.mp4"), true);
             File.Delete(video);
             var direct = new Recorder();
             var take = direct.Run(area, root, 15, false, false, true);
@@ -109,14 +110,30 @@ static class Program
             Check(info.Contains("320x200"), "Area stored at selected size before editing");
             Check(second != video && File.Exists(second), "Stop as first command, second session");
             File.Delete(second);
+            var display = CaptureTarget.List(false)[0];
+            var screenArea = display.WithArea(new Rectangle(24, 24, 352, 240));
+            var desktop = new Recorder();
+            var recording = desktop.Run(screenArea, root, 15, false, false, true);
+            try
+            {
+                await Until(() => desktop.Started, recording);
+                await Task.Delay(1400);
+                desktop.Stop();
+                string third = await recording;
+                var desktopInfo = await Engine.Verify(engine, third, true);
+                Check(desktopInfo.Contains("352x240"), "Desktop area recorded " + desktopInfo);
+                File.Delete(third);
+            }
+            finally { desktop.Stop(); }
             Directory.Delete(root);
         }
         finally { recorder.Stop(); }
     }
 
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Length == 1) return Views.Run(Path.GetFullPath(args[0]));
         int result = 1;
         using (var sample = new Form { Text = "Noway Shot test surface", ClientSize = new Size(640, 360),
                                        StartPosition = FormStartPosition.CenterScreen, TopMost = true })

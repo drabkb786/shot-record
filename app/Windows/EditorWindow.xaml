@@ -1,0 +1,66 @@
+<Window x:Class="NowayShot.EditorWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Edit recording · Noway Shot" Width="904" Height="706" MinWidth="730" MinHeight="490"
+    FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterOwner" Background="#F4F5FA"
+    Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Grid Margin="22,17">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,14">
+            <Button x:Name="Save" DockPanel.Dock="Right" Content="Save project" Click="SaveClicked" Background="White" IsEnabled="False"/>
+            <TextBlock Text="Trim" FontWeight="Bold" FontSize="22" Margin="0,0,15,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FileLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="0,0,12,0"/>
+        </DockPanel>
+        <Border Grid.Row="1" Background="#111527" CornerRadius="14" Padding="6">
+            <Grid ClipToBounds="True">
+                <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
+                    ScrubbingEnabled="True" MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Failed"/>
+                <TextBlock x:Name="PlayerStatus" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                    Text="Opening recording…" TextWrapping="Wrap" Foreground="White" Margin="18"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Margin="0,12,0,0" Background="White" CornerRadius="14" Padding="16,12">
+            <StackPanel x:Name="Controls" IsEnabled="False">
+                <DockPanel>
+                    <Button x:Name="Playback" IsEnabled="False" Content="Play" Click="Toggle" Background="#211F42" Foreground="White" Width="78" Padding="8,7"/>
+                    <TextBlock x:Name="TimeLabel" FontFamily="Consolas" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="Reset" Click="Reset" Background="Transparent" Foreground="#544BC1" Padding="8,7"/>
+                    <TextBlock x:Name="LengthLabel" Foreground="#5147C8" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                </DockPanel>
+                <Slider x:Name="Timeline" IsMoveToPointEnabled="True" SmallChange="50" LargeChange="1000" Margin="0,11,0,0" ValueChanged="Seek" AutomationProperties.Name="Position in milliseconds"/>
+                <Grid Margin="6,0,6,11" Height="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="Before" Width="0"/>
+                        <ColumnDefinition x:Name="Inside"/>
+                        <ColumnDefinition x:Name="After" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="3" CornerRadius="3" Background="#DFE1EF"/>
+                    <Border Grid.Column="1" CornerRadius="3" Background="#655CF4"/>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <Button x:Name="MarkIn" Content="Set start" Click="SetStart" Padding="12,7"/>
+                        <Button x:Name="InTime" FontFamily="Consolas" Background="Transparent" HorizontalAlignment="Left" Click="GoStart" ToolTip="Jump to start"/>
+                    </DockPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="OutTime" FontFamily="Consolas" Background="Transparent" Click="GoEnd" ToolTip="Jump to end"/>
+                        <Button x:Name="MarkOut" Content="Set end" Click="SetEnd" Padding="12,7"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+            <Button x:Name="Render" Content="Export MP4" DockPanel.Dock="Right" Foreground="White" Background="#524EDF" Click="Export" Padding="22,12" IsEnabled="False"/>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,15,0">
+                <TextBlock x:Name="Note" Text="Move the slider and set the start and end. Export saves a new file." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                <ProgressBar x:Name="Progress" Height="6" Margin="0,6,0,0" Visibility="Collapsed" Maximum="100" Foreground="#524EDF"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

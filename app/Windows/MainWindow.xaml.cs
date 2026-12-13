@@ -33,6 +33,7 @@ namespace NowayShot
         public MainWindow()
         {
             InitializeComponent();
+            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
             Height = Math.Min(Height, SystemParameters.WorkArea.Height);
             folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Noway Shot");
             try
@@ -62,11 +63,13 @@ namespace NowayShot
                 (pause ? "       Ctrl + Shift + F10   Pause" : "       Pause shortcut unavailable");
             Hint.Text = shortcuts;
             RefreshTargets();
+            LoadDevices();
+            ScanFolder();
         }
 
         private IntPtr Shortcut(IntPtr handle, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
-            if (msg == 0x0312 && IsEnabled)
+            if (msg == 0x0312 && IsEnabled && IsVisible && IsWindowEnabled(hwnd) && !busy)
             {
                 if (w.ToInt32() == ToggleId && Record.IsEnabled) RecordClicked(this, null);
                 if (w.ToInt32() == PauseId && Pause.IsEnabled) PauseClicked(this, null);
@@ -77,12 +80,14 @@ namespace NowayShot
 
         private void RefreshTargets()
         {
+            StopPreview();
+            selectedArea = null;
             var previous = Targets.SelectedItem as CaptureTarget;
             var sources = CaptureTarget.List(WindowMode.IsChecked == true);
             Targets.ItemsSource = sources;
             Targets.SelectedItem = sources.FirstOrDefault(t => t.Handle == previous?.Handle && t.Title == previous?.Title)
                                       ?? sources.FirstOrDefault();
-            Record.IsEnabled = sources.Count > 0;
+            UpdateTarget();
             Hint.Text = sources.Count == 0 ? "Open or restore a window, then refresh the list." : shortcuts;
         }
 
@@ -93,11 +98,13 @@ namespace NowayShot
 
         private void Selection(object sender, SelectionChangedEventArgs e)
         {
-            if (session == null && Record != null) Record.IsEnabled = Targets.SelectedItem != null;
+            StopPreview();
+            selectedArea = null;
+            UpdateTarget();
             Targets.ToolTip = Targets.SelectedItem?.ToString();
         }
 
-        private void Reload(object sender, RoutedEventArgs e) => RefreshTargets();
+        private void Reload(object sender, RoutedEventArgs e) { RefreshTargets(); LoadDevices(); }
 
         private void SetFolderLabel()
         {
@@ -107,10 +114,14 @@ namespace NowayShot
 
         private void ChooseFolder(object sender, RoutedEventArgs e)
         {
+            StopPreview();
             using (var picker = new Forms.FolderBrowserDialog { Description = "Choose a recording folder", SelectedPath = folder })
             {
-                if (picker.ShowDialog() != Forms.DialogResult.OK) return;
+                busy = true;
+                try { if (picker.ShowDialog() != Forms.DialogResult.OK) return; }
+                finally { busy = false; }
                 folder = picker.SelectedPath;
+                ScanFolder();
                 SetFolderLabel();
                 try
                 {
@@ -140,14 +151,16 @@ namespace NowayShot
             Status.Text = state;
             Settings.IsEnabled = !active;
             Settings.Opacity = active ? .66 : 1;
-            Record.IsEnabled = !saving && (active || Targets.SelectedItem != null);
+            Record.IsEnabled = !saving && (active || CurrentTarget != null);
+            LibraryButtons.IsEnabled = Recent.IsEnabled = ChooseButton.IsEnabled = !active;
+            PreviewButton.IsEnabled = !active && CurrentTarget != null;
             RecordText.Text = saving ? "Saving video…" : active ? "Stop recording" : "Start recording";
             RecordMark.CornerRadius = new CornerRadius(active ? 2 : 7);
             Pause.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             Pause.IsEnabled = active && !saving && !pendingPause && session?.Started == true;
             bool paused = session?.Paused == true;
             Pause.Content = paused ? "Resume" : "Pause";
-            Signal.Fill = paused ? Brushes.Gold : new SolidColorBrush(Color.FromRgb(255, 100, 94));
+            Signal.Fill = paused ? Brushes.Gold : active ? Brushes.Salmon : Brushes.Turquoise;
             Title = active ? state + "  ·  Noway Shot" : "Noway Shot";
             Hint.Text = shortcuts;
         }
@@ -170,7 +183,8 @@ namespace NowayShot
         private async void RecordClicked(object sender, RoutedEventArgs e)
         {
             if (session != null) { Stop(); return; }
-            if (!(Targets.SelectedItem is CaptureTarget target)) return;
+            if (busy || !(CurrentTarget is CaptureTarget target)) return;
+            StopPreview();
             int fps = int.Parse((string)((ComboBoxItem)Rate.SelectedItem).Tag);
             if (Storage.Check(folder) == SpaceStatus.Warn &&
                 MessageBox.Show(this, "Less than 2 GB free. Record here anyway?", "Low disk space",
@@ -187,12 +201,11 @@ namespace NowayShot
             try
             {
                 lastVideo = await session.Run(target, folder, fps, Microphone.IsChecked == true,
-                    Sound.IsChecked == true, CursorToggle.IsChecked == true);
+                    Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice));
                 state = "SAVED";
-                FooterTitle.Text = "Last recording";
-                FooterDetail.Text = Path.GetFileName(lastVideo);
-                FooterDetail.ToolTip = lastVideo;
-                Play.Visibility = Visibility.Visible;
+                Remember(lastVideo);
+                try { ShotProject.New(lastVideo).Save(); }
+                catch (Exception ex) { error = "Video saved. Could not save its project. " + ex.Message; }
             }
             catch (OperationCanceledException) { state = "CANCELLED"; }
             catch (Exception ex)
@@ -213,7 +226,7 @@ namespace NowayShot
                 if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
                 if (lowSpace) Hint.Text = "Stopped automatically because disk space was low.";
             }
-            if (error != null) Report(error);
+            if (error != null) { ScanFolder(); Report(error); }
             if (closeAfter) Close();
         }
 
@@ -235,6 +248,8 @@ namespace NowayShot
 
         private void ClosingWindow(object sender, CancelEventArgs e)
         {
+            StopPreview();
+            if (restoring != null) { restoring.Cancel(); e.Cancel = true; closeAfter = true; return; }
             if (session == null) return;
             e.Cancel = true;
             closeAfter = true;
@@ -266,16 +281,18 @@ namespace NowayShot
 
         private void ShowAbout(object sender, RoutedEventArgs e)
         {
+            StopPreview();
             new Window
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot 0.2.0  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot 0.3.0  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();
         }
 
+        [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
         [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr h, int id, uint modifiers, uint vk);
         [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr h, int id);
     }
