@@ -83,11 +83,12 @@ class SampleHandler: RPBroadcastSampleHandler {
         video?.markAsFinished()
         let done = DispatchSemaphore(value: 0)
         let errorFile = finalURL.deletingLastPathComponent().appendingPathComponent("failure.txt")
-        writer.finishWriting {
+        Task.detached {
             defer { done.signal() }
             do {
+                await writer.finishWriting()
                 guard writer.status == .completed else { throw ClipIssue.encoder }
-                try ClipStore.commit(temporary, to: finalURL)
+                try await ClipStore.commit(temporary, to: finalURL)
                 try? FileManager.default.removeItem(at: errorFile)
             } catch { try? error.localizedDescription.write(to: errorFile, atomically: true, encoding: .utf8) }
         }

@@ -20,17 +20,36 @@ enum ClipStore {
         }
     }
 
-    static func commit(_ source: URL, to destination: URL) throws {
-        let asset = AVURLAsset(url: source)
-        guard let track = asset.tracks(withMediaType: .video).first,
-              asset.duration.seconds.isFinite, asset.duration.seconds > 0 else { throw ClipIssue.invalid }
+    static func commit(_ source: URL, to destination: URL) async throws {
+        let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            NSLog("No video track in output")
+            throw ClipIssue.invalid
+        }
+        let duration = try await asset.load(.duration)
+        guard duration.seconds.isFinite, duration.seconds > 0 else {
+            NSLog("The video has no duration")
+            throw ClipIssue.invalid
+        }
         let reader = try AVAssetReader(asset: asset)
         let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         guard reader.canAdd(out) else { throw ClipIssue.invalid }
         reader.add(out)
-        guard reader.startReading(), let sample = out.copyNextSampleBuffer(),
-              CMSampleBufferGetTotalSampleSize(sample) > 0 else { throw ClipIssue.invalid }
+        guard reader.startReading() else { throw reader.error ?? ClipIssue.invalid }
+        var found = false
+        for _ in 0..<8 {
+            guard let sample = out.copyNextSampleBuffer() else { break }
+            if CMSampleBufferIsValid(sample) && CMSampleBufferGetNumSamples(sample) > 0 &&
+                (CMSampleBufferGetDataBuffer(sample) != nil || CMSampleBufferGetImageBuffer(sample) != nil) {
+                found = true
+                break
+            }
+        }
         reader.cancelReading()
+        guard found else {
+            NSLog("Cannot read a first video sample")
+            throw ClipIssue.invalid
+        }
         try FileManager.default.moveItem(at: source, to: destination)
     }
 

@@ -8,6 +8,7 @@ try ClipStore.checkSpace(root)
 let source = root.appendingPathComponent("Clip.partial.mp4")
 let saved = root.appendingPathComponent("Clip.mp4")
 let (encoder, track) = try ClipStore.writer(at: source, width: 320, height: 240, orientation: 1)
+track.expectsMediaDataInRealTime = false
 let feed = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: track, sourcePixelBufferAttributes: [
     kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
     kCVPixelBufferWidthKey as String: 320,
@@ -26,16 +27,19 @@ for n in 0..<36 {
     CVPixelBufferUnlockBaseAddress(frame, [])
     precondition(feed.append(frame, withPresentationTime: CMTime(value: Int64(n), timescale: 30)))
 }
+encoder.endSession(atSourceTime: CMTime(value: 36, timescale: 30))
 track.markAsFinished()
-let done = DispatchSemaphore(value: 0)
-encoder.finishWriting { done.signal() }
-precondition(done.wait(timeout: .now()+12) == .success)
+await encoder.finishWriting()
+if let error = encoder.error { throw error }
 precondition(encoder.status == .completed)
-try ClipStore.commit(source, to: saved)
+NSLog("Encoded Apple test clip, %d bytes", try Data(contentsOf: source).count)
+try await ClipStore.commit(source, to: saved)
 let asset = AVURLAsset(url: saved)
-precondition(abs(asset.duration.seconds - 1.2) < 0.06)
+let duration = try await asset.load(.duration)
+precondition(abs(duration.seconds - 1.2) < 0.06)
+let video = try await asset.loadTracks(withMediaType: .video)
 let reader = try AVAssetReader(asset: asset)
-let output = AVAssetReaderTrackOutput(track: asset.tracks(withMediaType: .video)[0], outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+let output = AVAssetReaderTrackOutput(track: video[0], outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
 reader.add(output)
 precondition(reader.startReading())
 var count = 0
@@ -44,11 +48,11 @@ while let sample = output.copyNextSampleBuffer() {
     count += 1
 }
 precondition(count == 36)
-print("PASS Apple clip, 36 decoded frames", asset.duration.seconds)
+print("PASS Apple clip, 36 decoded frames", duration.seconds)
 let broken = root.appendingPathComponent("empty.mp4")
 try Data().write(to: source)
 do {
-    try ClipStore.commit(source, to: broken)
+    try await ClipStore.commit(source, to: broken)
     fatalError("Empty video accepted")
 } catch {
     precondition(FileManager.default.fileExists(atPath: source.path))

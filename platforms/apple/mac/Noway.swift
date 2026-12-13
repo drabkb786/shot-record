@@ -124,7 +124,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             guard recordingOutput === self.recording else { return }
             guard let file = self.destination, let partial = self.pending else { self.finish("No video path."); return }
             do {
-                try ClipStore.commit(partial, to: file)
+                try await ClipStore.commit(partial, to: file)
                 self.saved = file
                 self.finish("Saved to Movies / Noway Shot")
             } catch { self.finish(error.localizedDescription) }
