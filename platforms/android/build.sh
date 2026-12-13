@@ -13,10 +13,11 @@ javac --release 8 -cp "$jar" -d "$out/classes" "$src"/*.java "$out/src/my/noway/
 "$tools/d8" --lib "$jar" --min-api 28 --output "$out/dex" "$out/classes/my/noway/shot/"*.class
 (cd "$out/dex"; zip -q ../base.apk classes.dex)
 "$tools/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
-key="$RUNNER_TEMP/noway-preview.jks"
+key=$(mktemp -d "$RUNNER_TEMP/noway.XXXXXXXX")/preview.jks
+trap 'rm -f "$key"; rmdir "$(dirname "$key")"' EXIT
 export KEY_PASS=$(openssl rand -hex 24)
 keytool -genkeypair -keystore "$key" -storepass:env KEY_PASS -keypass:env KEY_PASS -alias preview -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Noway Shot Preview"
 "$tools/apksigner" sign --ks "$key" --ks-pass env:KEY_PASS --out build/exports/NowayShot-Android.apk "$out/aligned.apk"
 "$tools/apksigner" verify --verbose build/exports/NowayShot-Android.apk
 "$tools/aapt" dump badging build/exports/NowayShot-Android.apk | head -20
-rm -f "$key" build/exports/NowayShot-Android.apk.idsig
+rm -f build/exports/NowayShot-Android.apk.idsig

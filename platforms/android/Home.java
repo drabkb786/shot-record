@@ -14,6 +14,8 @@ public class Home extends Activity {
     private Button record, pause, play;
     private TextView time, status;
     private boolean requesting;
+    private Switch mic;
+    private boolean withMic;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -66,6 +68,10 @@ public class Home extends Activity {
         time.setBackground(bg(0xff171c35));
         time.setPadding(0,dp(40),0,dp(40));
         status = item(group,new TextView(this),"Ready",15,0xff383d62);
+        mic = item(group,new Switch(this),"Microphone",16,0xff171c35);
+        mic.setId(101);
+        mic.setShowText(false);
+        if (state != null) withMic = state.getBoolean("withMic");
         record = action(group,"Start recording",0xffd93550,v -> {
             if (Capture.active) command("stop"); else request();
         });
@@ -77,7 +83,7 @@ public class Home extends Activity {
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             } catch (RuntimeException ex) { explain("Open Movies / Noway Shot in your gallery."); }
         });
-        item(group,new TextView(this),"Screen video only  ·  30 fps\nMovies / Noway Shot\nKeep the same orientation during recording.",14,0xff626982);
+        item(group,new TextView(this),"H.264 video  ·  30 fps\nMovies / Noway Shot\nKeep the same orientation during recording.",14,0xff626982);
         setContentView(page);
     }
 
@@ -99,20 +105,36 @@ public class Home extends Activity {
             requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS},2);
             return;
         }
+        withMic = mic.isChecked();
+        if (withMic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO},3);
+            return;
+        }
         requesting = true;
         startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),30);
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         if (request == 2 || (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)) request();
+        else if (request == 3) {
+            mic.setChecked(false);
+            explain("Microphone disabled. Tap Start to record without audio.");
+        }
         else explain("File access is required on Android 9 to save video.");
+    }
+
+    @Override protected void onSaveInstanceState(Bundle data) {
+        data.putBoolean("withMic",withMic);
+        super.onSaveInstanceState(data);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request,result,data);
         requesting=false;
         if (request == 30 && result == RESULT_OK && data != null && !Capture.active) {
-            startForegroundService(new Intent(this,Capture.class).setAction("start").putExtra("consent",data));
+            try {
+                startForegroundService(new Intent(this,Capture.class).setAction("start").putExtra("consent",data).putExtra("mic",withMic));
+            } catch (RuntimeException ex) { explain("Keep the app open and grant screen recording access again."); }
         }
     }
 
@@ -121,6 +143,8 @@ public class Home extends Activity {
             long sec = Capture.total()/1000;
             time.setText(String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,sec/60%60,sec%60));
             status.setText(Capture.state);
+            mic.setEnabled(!Capture.active && !requesting);
+            if (Capture.active) mic.setChecked(Capture.microphone);
             record.setText(Capture.active ? "Stop and save" : "Start recording");
             pause.setVisibility(Capture.active ? View.VISIBLE : View.GONE);
             pause.setText(Capture.paused ? "Resume" : "Pause");

@@ -25,7 +25,7 @@ jobs:
           sudo dpkg -i build/exports/NowayShot-Linux.deb
       - name: Record a virtual desktop region and decode
         run: |
-          timeout 20 xvfb-run -a /usr/bin/noway-shot --test "$RUNNER_TEMP/videos"
+          timeout 35 xvfb-run -a /usr/bin/python3 platforms/linux/test.py "$RUNNER_TEMP/videos"
           clip=$(find "$RUNNER_TEMP/videos" -name '*.mp4' ! -name '*.partial.mp4' | head -1)
           test -s "$clip"
           ffmpeg -v error -xerror -i "$clip" -f null -

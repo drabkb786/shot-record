@@ -15,7 +15,7 @@ import java.io.*;
 import java.util.UUID;
 
 public class Capture extends Service {
-    static boolean active, paused;
+    static boolean active, paused, microphone;
     static String state = "Ready to record";
     private static long recorded, began;
     private MediaProjection projection;
@@ -37,7 +37,7 @@ public class Capture extends Service {
         PendingIntent stop = PendingIntent.getService(this,1,new Intent(this,Capture.class).setAction("stop"),flags);
         PendingIntent toggle = PendingIntent.getService(this,2,new Intent(this,Capture.class).setAction("pause"),flags);
         return new Notification.Builder(this,"capture")
-            .setContentTitle("Noway Shot").setContentText(paused ? "Paused" : "Recording your screen")
+            .setContentTitle("Noway Shot").setContentText(paused ? "Paused" : microphone ? "Recording screen and microphone" : "Recording your screen")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .addAction(new Notification.Action.Builder(null,paused ? "Resume" : "Pause",toggle).build())
@@ -48,6 +48,7 @@ public class Capture extends Service {
         if (intent == null || ending) { stopSelf(); return START_NOT_STICKY; }
         try {
             if ("start".equals(intent.getAction()) && !active) {
+                microphone=intent.getBooleanExtra("mic",false);
                 start(intent.getParcelableExtra("consent"));
             } else if ("pause".equals(intent.getAction()) && active) {
                 if (paused) {
@@ -71,8 +72,11 @@ public class Capture extends Service {
     private void start(Intent consent) throws Exception {
         getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel("capture","Recording controls",NotificationManager.IMPORTANCE_LOW));
-        if (Build.VERSION.SDK_INT >= 29)
-            startForeground(48,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        if (Build.VERSION.SDK_INT >= 29) {
+            int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+            if (Build.VERSION.SDK_INT >= 30 && microphone) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            startForeground(48,notification(),type);
+        }
         else startForeground(48,notification());
         projection=getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK,consent);
         projection.registerCallback(new MediaProjection.Callback() {
@@ -86,8 +90,15 @@ public class Capture extends Service {
         name="Noway Shot " + new java.text.SimpleDateFormat("yyyyMMdd HHmmss",java.util.Locale.ROOT)
             .format(new java.util.Date()) + "-" + UUID.randomUUID().toString().substring(0,6) + ".mp4";
         recorder=Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
+        if (microphone) recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+        if (microphone) {
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioChannels(1);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(96000);
+        }
         recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
         recorder.setVideoSize(width,height);
         recorder.setVideoFrameRate(30);
@@ -108,6 +119,12 @@ public class Capture extends Service {
             legacy=new File(dir,name);
             recorder.setOutputFile(legacy.getAbsolutePath());
         }
+        long free = Environment.getExternalStorageDirectory().getUsableSpace();
+        if (free > 0 && free < 200L*1024*1024) throw new IOException("Not enough free space.");
+        if (free > 0) recorder.setMaxFileSize(free - 128L*1024*1024);
+        recorder.setOnInfoListener((r,what,extra) -> {
+            if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) finish();
+        });
         recorder.setOnErrorListener((r,what,extra) -> finish());
         recorder.prepare();
         display=projection.createVirtualDisplay("Noway Shot",width,height,metrics.densityDpi,
@@ -125,6 +142,18 @@ public class Capture extends Service {
         if (result != null) getSharedPreferences("clips",0).edit().putString("last",result.toString()).apply();
     }
 
+    private boolean validClip() {
+        MediaMetadataRetriever reader=new MediaMetadataRetriever();
+        try {
+            if (handle != null) reader.setDataSource(handle.getFileDescriptor());
+            else reader.setDataSource(legacy.getAbsolutePath());
+            return "yes".equals(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO))
+                && Long.parseLong(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION))>0
+                && (!microphone || "yes".equals(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)));
+        } catch (RuntimeException failure) { return false; }
+        finally { try { reader.release(); } catch (Exception ignored) {} }
+    }
+
     private void finish() {
         if (ending) return;
         ending=true;
@@ -137,6 +166,7 @@ public class Capture extends Service {
         if (display != null) display.release();
         if (recorder != null) recorder.release();
         if (projection != null) projection.stop();
+        boolean verified = saved && validClip();
         if (handle != null) try { handle.close(); } catch (IOException ignored) { }
         try {
             if (uri != null) {
@@ -153,7 +183,8 @@ public class Capture extends Service {
                 else legacy.delete();
             }
         } catch (RuntimeException ignored) { saved=false; }
-        state=saved ? "Saved " + name : "No video saved. Try a longer recording.";
+        state=!saved ? "No video saved. Try a longer recording." :
+            verified ? "Saved " + name : "Video kept, but it could not be verified. Check your gallery.";
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }

@@ -36,8 +36,10 @@ adb("install", "build/exports/NowayShot-Android.apk")
 print(adb("shell", "am", "start", "-W", "-n", "my.noway.shot/.Home").decode())
 time.sleep(2)
 Path("build/exports/Android.png").write_bytes(adb("exec-out", "screencap", "-p"))
+press(["microphone"])
 press(["start recording"])
 press(["allow"])
+press(["while using the app", "only this time", "allow"])
 press(["start now", "start recording"])
 time.sleep(4)
 press(["pause"])
@@ -49,7 +51,14 @@ files = adb("shell", "ls", "-1", "/sdcard/Movies/Noway\\ Shot").decode().splitli
 clip = next(line for line in files if line.endswith(".mp4"))
 adb("pull", "/sdcard/Movies/Noway Shot/" + clip, "build/emulator.mp4")
 subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", "build/emulator.mp4", "-f", "null", "-"], check=True)
-info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,duration",
+info = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,duration",
                                 "-of", "csv=p=0", "build/emulator.mp4"]).decode().strip()
 print("Android recording", info)
 assert info.startswith("h264,") and float(info.split(",")[-1]) > 1
+
+audio = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,duration", "-of", "csv=p=0", "build/emulator.mp4"]).decode().strip()
+assert audio.startswith("aac,") and abs(float(audio.split(",")[-1])-float(info.split(",")[-1])) < 1.5
+print("Android microphone stream", audio)
+adb("install", "-r", "build/exports/NowayShot-Android.apk")
+assert clip in adb("shell", "ls", "-1", "/sdcard/Movies/Noway\\ Shot").decode()
+print("Reinstall preserved video")

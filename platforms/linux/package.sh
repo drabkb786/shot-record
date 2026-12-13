@@ -3,7 +3,7 @@ dest=build/linux
 mkdir -p "$dest/DEBIAN" "$dest/usr/share/applications" "$dest/usr/bin" "$dest/usr/share/icons/hicolor/scalable/apps"
 cat > "$dest/DEBIAN/control" <<'EOF'
 Package: noway-shot
-Version: 0.4.0
+Version: 0.5.0
 Architecture: all
 Maintainer: Noway Shot <noreply@users.noreply.github.com>
 Depends: python3 (>= 3.9), python3-tk, ffmpeg, xdg-utils
