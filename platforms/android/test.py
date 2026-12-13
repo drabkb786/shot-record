@@ -9,7 +9,7 @@ def adb(*args):
     return subprocess.check_output(["adb", "-e", *args], timeout=35)
 
 
-def press(labels):
+def press(labels, screenshot=None):
     for _ in range(9):
         try:
             adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
@@ -19,6 +19,10 @@ def press(labels):
                 label = node.get("text", "").lower()
                 if label in labels:
                     left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+                    if screenshot:
+                        if node.get("package") != "my.noway.shot" or "Start recording" not in texts:
+                            continue
+                        Path(screenshot).write_bytes(adb("exec-out", "screencap", "-p"))
                     print("Selected", label)
                     adb("shell", "input", "tap", str((left+right)//2), str((top+bottom)//2))
                     time.sleep(1.2)
@@ -34,9 +38,7 @@ adb("shell", "wm", "size", "720x1280")
 adb("shell", "wm", "density", "320")
 adb("install", "build/exports/NowayShot-Android.apk")
 print(adb("shell", "am", "start", "-W", "-n", "my.noway.shot/.Home").decode())
-time.sleep(2)
-Path("build/exports/Android.png").write_bytes(adb("exec-out", "screencap", "-p"))
-press(["microphone"])
+press(["microphone"], "build/exports/Android.png")
 press(["start recording"])
 press(["allow"])
 press(["while using the app", "only this time", "allow"])
