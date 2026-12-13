@@ -1,0 +1,3 @@
+8540bf149ac83f7afc685fb4b92fc3f9f775775a993843df98ae68e282e03f74  NowayShot-Setup-x64.exe
+f0eae36e985bf371cb1135f864ecf5e22365bb8daedb0cdb559f388b3e5fef1a  NowayShot.exe
+0ed98bb158fc32f515fd47e06cd4631ff383705992358be902c5391ce6e4c07f  NowayShot-Windows-x64.zip
