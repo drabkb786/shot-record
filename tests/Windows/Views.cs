@@ -34,7 +34,6 @@ internal static class Views
         int result = 1;
         var app = new App();
         app.InitializeComponent();
-        app.StartupUri = null;
         var main = new MainWindow();
         main.Loaded += async (s, e) =>
         {
@@ -67,10 +66,10 @@ internal static class Views
                 await Task.Delay(700);
                 Console.WriteLine("Playback ready=" + editor.Playback.IsEnabled + " " + editor.PlayerStatus.Text);
                 Snapshot(editor, "NowayShot-Editor.png");
-                var export = Path.Combine(Path.GetDirectoryName(video), "Output.mp4");
-                if (File.Exists(export)) File.Delete(export);
+                var export = Path.Combine(Path.GetDirectoryName(video), Guid.NewGuid().ToString("N") + ".mp4");
                 Require(await editor.ExportTo(export), "Editor export " + editor.Note.Text);
                 Require(Math.Abs(await Media.Duration(export) - 1200) <= 200, "Editor selection written to disk");
+                File.Delete(export);
                 editor.Close();
                 result = 0;
             }

@@ -19,6 +19,8 @@ namespace NowayShot
 
     internal static class Media
     {
+        internal static string QuoteForCapture(string request) => "\"" + request.Replace("\"", "\\\"") + "\"";
+
         internal static string Quote(string value)
         {
             if (value.Contains("\"") || value.EndsWith("\\")) throw new ArgumentException("Invalid file name");
@@ -78,7 +80,7 @@ namespace NowayShot
             string engine = await Task.Run(Engine.Prepare, token);
             string request = target.Request(5, false, false, cursor);
             token.ThrowIfCancellationRequested();
-            using (var child = Engine.Start(engine, "\"" + request.Replace("\"", "\\\"") + "\" --preview"))
+            using (var child = Engine.Start(engine, QuoteForCapture(request) + " --preview"))
             using (token.Register(() => Terminate(child)))
             {
                 var errors = child.StandardError.ReadToEndAsync();

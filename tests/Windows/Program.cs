@@ -25,6 +25,40 @@ static class Program
         }
     }
 
+    private static async Task TestInterruption(CaptureTarget target, string engine, string root)
+    {
+        string broken = Path.Combine(root, "Power loss.partial.mp4");
+        string request = target.Request(30, false, false, true);
+        using (var child = Engine.Start(engine, Media.QuoteForCapture(request) + " " + Media.Quote(broken)))
+        {
+            var errors = child.StandardError.ReadToEndAsync();
+            try
+            {
+                string line;
+                bool started = false;
+                while ((line = await child.StandardOutput.ReadLineAsync()) != null)
+                    if (line.Contains("recording-started")) { started = true; break; }
+                if (!started) throw new Exception(await errors);
+                var output = child.StandardOutput.ReadToEndAsync();
+                await Task.Delay(5400);
+                child.Kill();
+                await Task.Run(() => child.WaitForExit());
+                await Task.WhenAll(output, errors);
+            }
+            finally { if (!child.HasExited) child.Kill(); }
+        }
+        long size = new FileInfo(broken).Length;
+        Console.WriteLine("Interrupted size " + size);
+        using (var input = File.OpenRead(broken))
+            Console.WriteLine("Complete bytes " + Recovery.CompleteBytes(input));
+        var recovered = await Recovery.Restore(broken, System.Threading.CancellationToken.None);
+        var info = await Engine.Verify(engine, recovered, true);
+        Check(new FileInfo(broken).Length == size && await Media.Duration(recovered) > 500,
+            "Interrupted capture recovered " + info);
+        File.Delete(broken);
+        File.Delete(recovered);
+    }
+
     private static async Task Test(Form sample)
     {
         const ulong mib = 1024 * 1024;
@@ -125,6 +159,7 @@ static class Program
                 File.Delete(third);
             }
             finally { desktop.Stop(); }
+            await TestInterruption(target, engine, root);
             Directory.Delete(root);
         }
         finally { recorder.Stop(); }

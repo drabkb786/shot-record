@@ -197,7 +197,7 @@ namespace NowayShot
             string engine = await Task.Run(Engine.Prepare);
             if (stopping) throw new OperationCanceledException();
             string request = source.Request(fps, mic, sound, cursor, microphone, speaker);
-            string args = "\"" + request.Replace("\"", "\\\"") + "\" \"" + Partial + "\"";
+            string args = Media.QuoteForCapture(request) + " " + Media.Quote(Partial);
             using (var child = Engine.Start(engine, args))
             {
                 process = child;
