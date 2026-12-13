@@ -275,8 +275,22 @@ class Studio:
                 return
         self.root.after(200, self.tick)
 
+    def finish(self, error, text=""):
+        self.status.set("Video check failed" if error else text)
+        if error:
+            messagebox.showerror("Noway Shot", error)
+        if self.closing:
+            self.root.destroy()
+            return
+        for control in self.settings:
+            control.configure(state="normal")
+        self.rate.configure(state="readonly")
+        self.button.configure(state="normal", text="Start recording")
+
     def close(self):
-        if self.session:
+        if self.finishing:
+            self.closing = True
+        elif self.session:
             self.closing = True
             self.toggle()
         else:
@@ -286,4 +300,4 @@ class Studio:
 if __name__ == "__main__":
     window = tk.Tk()
     studio = Studio(window)
-    window.mainloop()\n
+    window.mainloop()
