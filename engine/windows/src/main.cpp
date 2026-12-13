@@ -977,6 +977,11 @@ int wmain(int argc, wchar_t* argv[]) {
                     ID3D11Texture2D* wgcTexture = nullptr;
                     int64_t wgcTimestampHns = 0;
                     const bool gotFrame = session.tryGetNextFrame(&wgcTexture, &wgcTimestampHns);
+                    if (session.sourceEnded()) {
+                        std::cout << "{\"event\":\"source-ended\"}" << std::endl;
+                        control.requestStop();
+                        break;
+                    }
                     pictureChanged = gotFrame;
                     if (gotFrame) {
                         const bool copied = area.copy(session, wgcTexture, latestFrameTexture, false);

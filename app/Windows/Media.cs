@@ -87,9 +87,17 @@ namespace NowayShot
                 try
                 {
                     string line;
-                    while ((line = await child.StandardOutput.ReadLineAsync()) != null)
+                    while (!token.IsCancellationRequested)
                     {
-                        if (token.IsCancellationRequested) break;
+                        var pending = child.StandardOutput.ReadLineAsync();
+                        while (!pending.IsCompleted)
+                        {
+                            if (await Task.WhenAny(pending, Task.Delay(450, token)) == pending) break;
+                            token.ThrowIfCancellationRequested();
+                            if (!target.Available()) throw new IOException("Preview source is no longer available.");
+                        }
+                        line = await pending;
+                        if (line == null || token.IsCancellationRequested) break;
                         if (line.StartsWith("preview ")) receive(Convert.FromBase64String(line.Substring(8)));
                     }
                     await Task.Run(() => child.WaitForExit());
@@ -157,11 +165,16 @@ namespace NowayShot
             }
         }
 
+        internal static bool Reserved(string file) =>
+            File.Exists(file) || Directory.Exists(file) || File.Exists(Path.ChangeExtension(file, ".nowayshot"));
+
         public static async Task Export(string source, string destination, long from, long until,
-            CancellationToken token, IProgress<int> progress = null, Effects effects = null)
+            CancellationToken token, IProgress<int> progress = null, Effects effects = null, Action<string> stats = null)
         {
             if (from < 0 || until <= from) throw new ArgumentException("Choose a valid time range.");
-            if (File.Exists(destination)) throw new IOException("Choose a new output name to keep existing files intact.");
+            token.ThrowIfCancellationRequested();
+            if (!ShotProject.IsMp4(destination) || destination.EndsWith(Recovery.Suffix, StringComparison.OrdinalIgnoreCase) || Reserved(destination))
+                throw new IOException("Choose an unused MP4 name without an existing project or .partial suffix.");
             var dir = Path.GetDirectoryName(destination);
             if (Storage.Check(dir) == SpaceStatus.Blocked) throw new IOException("Free more disk space before export.");
             var temp = Path.Combine(dir, ".export-" + Guid.NewGuid().ToString("N") + ".mp4");
@@ -171,7 +184,11 @@ namespace NowayShot
                 if (effects?.Active == true)
                 {
                     string plan = effects.Write(from, until);
-                    try { await Command("--effects " + Quote(source) + " " + Quote(temp) + " " + Quote(plan), token, progress); }
+                    try
+                    {
+                        var result = await Command("--effects " + Quote(source) + " " + Quote(temp) + " " + Quote(plan), token, progress);
+                        stats?.Invoke(result);
+                    }
                     finally { File.Delete(plan); }
                 }
                 else await Command("--trim " + Quote(source) + " " + Quote(temp) + $" {from} {until}", token, progress);
@@ -180,6 +197,7 @@ namespace NowayShot
                 long duration = await Duration(temp);
                 if (Math.Abs(duration - (until - from)) > 300) throw new IOException("Export length did not match the selected range.");
                 token.ThrowIfCancellationRequested();
+                if (Reserved(destination)) throw new IOException("The output name is already used.");
                 File.Move(temp, destination);
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }

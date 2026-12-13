@@ -116,6 +116,7 @@ namespace NowayShot
         private string lastError;
         private readonly Stopwatch lifetime = new Stopwatch();
         public event Action<string> Changed;
+        public bool SourceEnded { get; private set; }
         public bool Started { get; private set; }
         public bool Paused { get; private set; }
         public bool Stopping => stopping;
@@ -131,7 +132,8 @@ namespace NowayShot
                 stream.Write(packet, 0, packet.Length);
                 stream.Flush();
             }
-            catch (IOException) { process.StandardInput.BaseStream.Close(); }
+            catch (IOException) { process.StandardInput.Close(); }
+            catch (InvalidOperationException) { }
         }
 
         public void Stop()
@@ -167,6 +169,7 @@ namespace NowayShot
                 if (message == null || !message.TryGetValue("event", out object kind)) continue;
                 switch (kind as string)
                 {
+                    case "source-ended": SourceEnded = true; continue;
                     case "recording-started": Started = true; break;
                     case "recording-paused": Paused = true; break;
                     case "recording-resumed": Paused = false; break;
@@ -209,6 +212,11 @@ namespace NowayShot
                     var exit = Task.Run(() => child.WaitForExit());
                     while (await Task.WhenAny(exit, Task.Delay(300)) != exit)
                     {
+                        if (Started && !stopping && !source.Available())
+                        {
+                            SourceEnded = true;
+                            Stop();
+                        }
                         if ((!Started && !stopping && lifetime.Elapsed.TotalSeconds > 30) ||
                             (stopping && lifetime.Elapsed.TotalSeconds > 65))
                         {
@@ -219,7 +227,7 @@ namespace NowayShot
                     }
                     await Task.WhenAll(exit, events, errors);
                     if (stopping && !Started && !finalized) throw new OperationCanceledException();
-                    if (!finalized || !File.Exists(Partial))
+                    if (child.ExitCode != 0 || !finalized || !File.Exists(Partial))
                         throw new IOException(lastError ?? "Capture stopped unexpectedly (code " + child.ExitCode + ").");
                 }
                 finally

@@ -208,6 +208,7 @@ namespace NowayShot
                     Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice),
                     Camera.IsChecked == true ? CameraCorner.SelectedIndex : -1);
                 state = "SAVED";
+                pointerTimer.Stop();
                 Remember(lastVideo);
                 try
                 {
@@ -215,7 +216,7 @@ namespace NowayShot
                     captured.Follow = captured.Points.Any(p => p.Click);
                     captured.Halo = captured.Points.Count > 0;
                     project.Style = captured;
-                    project.Save();
+                    await System.Threading.Tasks.Task.Run(project.Save);
                 }
                 catch (Exception ex) { error = "Video saved. Could not save its project. " + ex.Message; }
             }
@@ -234,10 +235,17 @@ namespace NowayShot
                 timer.Stop();
                 pointerTimer.Stop();
                 captured = null;
+                bool sourceEnded = session.SourceEnded;
                 session.Changed -= SessionChanged;
                 session = null;
                 SetUI(state, false);
                 if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                if (sourceEnded)
+                {
+                    selectedArea = null;
+                    Targets.SelectedIndex = -1;
+                    Hint.Text = "Source closed, minimized or resized. Recording stopped. Refresh to select a source.";
+                }
                 if (lowSpace) Hint.Text = "Stopped automatically because disk space was low.";
             }
             if (error != null) { ScanFolder(); Report(error); }
@@ -300,7 +308,7 @@ namespace NowayShot
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot 0.4.0  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot 0.5.0  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();

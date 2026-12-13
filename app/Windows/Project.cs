@@ -23,7 +23,7 @@ namespace NowayShot
 
         public static ShotProject New(string media)
         {
-            if (!IsMp4(media) || !File.Exists(media)) throw new IOException("Choose a local MP4 recording.");
+            if (!IsMp4(media) || media.EndsWith(Recovery.Suffix, StringComparison.OrdinalIgnoreCase) || !File.Exists(media)) throw new IOException("Choose a local MP4 recording.");
             return new ShotProject { FileName = Path.ChangeExtension(Path.GetFullPath(media), ".nowayshot"), video = Path.GetFileName(media) };
         }
 
@@ -51,6 +51,7 @@ namespace NowayShot
             if (loaded.Style == null) loaded.Style = new Effects();
             loaded.Style.Check();
             loaded.FileName = file;
+            if (loaded.Source.EndsWith(Recovery.Suffix, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Recover this recording before editing.");
             if (!File.Exists(loaded.Source)) throw new FileNotFoundException("Put the original MP4 beside this project.", loaded.Source);
             return loaded;
         }
@@ -122,7 +123,7 @@ namespace NowayShot
         public static async Task<string> Restore(string path, CancellationToken token)
         {
             var final = Destination(path);
-            if (File.Exists(final)) throw new IOException("The recovered copy already exists.");
+            if (Media.Reserved(final)) throw new IOException("A recovered video or matching project already exists.");
             string temp = final + "." + Guid.NewGuid().ToString("N") + ".mp4";
             try
             {

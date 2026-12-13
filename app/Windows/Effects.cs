@@ -43,7 +43,9 @@ namespace NowayShot
                 Cues.Any(c => c == null || c.Kind < 1 || c.Kind > 3 || c.Start < 0 || c.End <= c.Start ||
                     c.End > 1000000000 || c.X < 0 || c.X > 10000 || c.Y < 0 || c.Y > 10000 ||
                     c.W < 0 || c.H < 0 || c.W > 10000-c.X || c.H > 10000-c.Y ||
-                    c.Level < 0 || c.Level > 400 || c.Text?.Length > 600))
+                    c.Level < 0 || c.Level > 400 || c.Text?.Length > 600 ||
+                    (c.Kind == 1 && c.Level < 100) || (c.Kind == 2 && (c.W == 0 || c.H == 0)) ||
+                    (c.Kind == 3 && string.IsNullOrWhiteSpace(c.Text))))
                 throw new InvalidDataException("Invalid effect or time range.");
             int last = -1;
             foreach (var p in Points)
@@ -87,6 +89,7 @@ namespace NowayShot
         public static async Task<int> Export(string[] sources, string folder, CancellationToken token, Action<int,string> report)
         {
             int completed = 0;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in sources)
             {
                 token.ThrowIfCancellationRequested();
@@ -95,11 +98,14 @@ namespace NowayShot
                     if (file.EndsWith(Recovery.Suffix, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Recover the recording first.");
                     var project = ShotProject.Open(file);
+                    if (!seen.Add(project.Source)) { report(completed, "Skipped duplicate " + Path.GetFileName(file)); continue; }
                     string name = Path.GetFileNameWithoutExtension(project.Source);
                     string output = Path.Combine(folder, name + " - edited.mp4");
                     int index = 2;
-                    while (File.Exists(output)) output = Path.Combine(folder, name + " - edited " + index++ + ".mp4");
-                    long end = project.End == 0 ? await Media.Duration(project.Source) : project.End;
+                    while (Media.Reserved(output)) output = Path.Combine(folder, name + " - edited " + index++ + ".mp4");
+                    long duration = await Media.Duration(project.Source);
+                    long end = project.End == 0 ? duration : project.End;
+                    if (end > duration) throw new InvalidDataException("Saved trim exceeds the original duration.");
                     await Media.Export(project.Source, output, project.Start, end, token, null, project.Style);
                     report(++completed, "Saved " + Path.GetFileName(output));
                 }

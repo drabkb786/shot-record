@@ -277,7 +277,7 @@ bool WgcSession::start() {
     return true;
 }
 
-bool WgcSession::tryGetNextFrame(ID3D11Texture2D** outTexture, int64_t* outTimestampHns) {
+bool WgcSession::tryGetNextFrame(ID3D11Texture2D** outTexture, int64_t* outTimestampHns) try {
     if (!framePool_) {
         return false;
     }
@@ -289,6 +289,17 @@ bool WgcSession::tryGetNextFrame(ID3D11Texture2D** outTexture, int64_t* outTimes
     while (auto newer = framePool_.TryGetNextFrame()) {
         frame.Close();
         frame = newer;
+    }
+
+    const auto size = frame.ContentSize();
+    if (!initialWidth_) {
+        initialWidth_ = size.Width;
+        initialHeight_ = size.Height;
+    }
+    if (size.Width != initialWidth_ || size.Height != initialHeight_ || size.Width <= 0 || size.Height <= 0) {
+        lost_ = true;
+        frame.Close();
+        return false;
     }
 
     auto surface = frame.Surface();
@@ -304,6 +315,9 @@ bool WgcSession::tryGetNextFrame(ID3D11Texture2D** outTexture, int64_t* outTimes
     *outTexture = texture.Get();
     *outTimestampHns = timeSpanToHns(frame.SystemRelativeTime());
     return true;
+} catch (const winrt::hresult_error&) {
+    lost_ = true;
+    return false;
 }
 
 void WgcSession::releaseFrame() {

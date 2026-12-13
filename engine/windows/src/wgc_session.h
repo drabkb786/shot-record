@@ -28,6 +28,7 @@ public:
 
     bool initialize(HWND window, int fps, bool captureCursor, bool includeSecondaryWindows = false);
     bool start();
+    bool sourceEnded() const { return lost_; }
 
     bool tryGetNextFrame(ID3D11Texture2D** outTexture, int64_t* outTimestampHns);
 
@@ -69,6 +70,8 @@ private:
     std::atomic<int> callbacksInFlight_ = 0;
     bool legacyCallbackRegistered_ = false;
     bool quiesced_ = false;
+    bool lost_ = false;
+    int initialWidth_ = 0, initialHeight_ = 0;
     int width_ = 0;
     int height_ = 0;
     int fps_ = 60;

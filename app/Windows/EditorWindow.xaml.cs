@@ -303,7 +303,7 @@ namespace NowayShot
                 InitialDirectory = Path.GetDirectoryName(project.Source), OverwritePrompt = false
             };
             if (picker.ShowDialog(this) != true) return;
-            if (!ShotProject.IsMp4(picker.FileName) || File.Exists(picker.FileName))
+            if (!ShotProject.IsMp4(picker.FileName) || Media.Reserved(picker.FileName))
             {
                 Note.Text = "Choose a new MP4 file name to keep existing videos intact.";
                 return;
@@ -356,7 +356,7 @@ namespace NowayShot
             closeRequested = false;
             if (!Dirty) return;
             PauseVideo();
-            var answer = MessageBox.Show(this, "Save your trim points before closing?", "Noway Shot",
+            var answer = MessageBox.Show(this, "Save your trim points and effects before closing?", "Noway Shot",
                 MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             e.Cancel = answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !SaveProject());
         }

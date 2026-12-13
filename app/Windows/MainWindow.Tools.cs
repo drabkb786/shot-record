@@ -17,6 +17,8 @@ namespace NowayShot
         private struct BoundsPx { public int Left, Top, Right, Bottom; }
 
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out BoundsPx rect, int bytes);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out BoundsPx rect);
 
         private readonly DispatcherTimer pointerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
@@ -31,7 +33,9 @@ namespace NowayShot
             var rect = source.Bounds;
             if (source.IsWindow)
             {
-                if (GetForegroundWindow() != source.Handle || !GetWindowRect(source.Handle, out BoundsPx window)) return;
+                if (GetForegroundWindow() != source.Handle || !source.Available()) return;
+                if (DwmGetWindowAttribute(source.Handle, 9, out BoundsPx window, 16) != 0 &&
+                    !GetWindowRect(source.Handle, out window)) return;
                 rect = System.Drawing.Rectangle.FromLTRB(window.Left,window.Top,window.Right,window.Bottom);
             }
             else if (!source.Area.IsEmpty)
@@ -41,7 +45,7 @@ namespace NowayShot
                 rect = area;
             }
             var point = Forms.Cursor.Position;
-            bool down = (Forms.Control.MouseButtons & Forms.MouseButtons.Left) != 0;
+            bool down = (GetAsyncKeyState(1) & 0x8000) != 0;
             bool click = down && !held;
             held = down;
             if (!rect.Contains(point)) return;

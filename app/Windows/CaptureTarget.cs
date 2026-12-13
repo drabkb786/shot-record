@@ -77,16 +77,19 @@ namespace NowayShot
             return targets;
         }
 
-        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1)
+        public bool Available()
         {
             if (IsWindow)
-            {
-                if (GetWindowThreadProcessId(Handle, out uint current) == 0 || pid != current ||
-                    !IsWindowVisible(Handle) || IsIconic(Handle))
-                    throw new InvalidOperationException("Restore the selected window and refresh the list.");
-            }
-            else if (!Screen.AllScreens.Any(s => s.DeviceName == device && s.Bounds == bounds))
-                throw new InvalidOperationException("Your display layout changed. Refresh the source list.");
+                return GetWindowThreadProcessId(Handle, out uint current) != 0 && pid == current &&
+                    IsWindowVisible(Handle) && !IsIconic(Handle);
+            return Screen.AllScreens.Any(s => s.DeviceName == device && s.Bounds == bounds);
+        }
+
+        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1)
+        {
+            if (!Available()) throw new InvalidOperationException(IsWindow
+                ? "Restore the selected window and refresh the list."
+                : "Your display layout changed. Refresh the source list.");
             var request = new Dictionary<string, object>
             {
                 ["schemaVersion"] = 3,

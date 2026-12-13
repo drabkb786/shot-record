@@ -61,6 +61,7 @@ struct CaptureArea {
             ID3D11Texture2D* frame = nullptr;
             int64_t timestamp = 0;
             if (!session.tryGetNextFrame(&frame, &timestamp)) {
+                if (session.sourceEnded()) return 38;
                 if (!staging && std::chrono::steady_clock::now() > deadline) return 32;
                 std::this_thread::sleep_for(std::chrono::milliseconds(35));
                 continue;

@@ -95,7 +95,14 @@ static class Program
                 Check(yellow>100, "Cursor halo present");
             }
         },token,style);
-        await Media.Export(source,rendered,300,1500,token,null,style);
+        style.Follow = false;
+        foreach (var cue in style.Cues) cue.End = 800;
+        string counters = null;
+        var elapsed = Stopwatch.StartNew();
+        await Media.Export(source,rendered,300,1500,token,null,style,stats => counters = stats);
+        Console.WriteLine($"Effects export {elapsed.ElapsedMilliseconds} ms, {counters}");
+        var parts = counters.Split(' ');
+        Check(parts.Length == 3 && int.Parse(parts[1]) > 0 && int.Parse(parts[2]) > 0, "Untouched frames skip color conversion");
         using (var child = Process.Start(new ProcessStartInfo(tool, "--check " + Media.Quote(rendered)) { UseShellExecute = false }))
         {
             await Task.Run(() => child.WaitForExit());
@@ -103,6 +110,70 @@ static class Program
         }
         File.Delete(source);
         File.Delete(rendered);
+    }
+
+    private static async Task TestLoss(string root, string engine)
+    {
+        using (var transient = new Form { Text = "Temporary window", ClientSize = new Size(480,320), TopMost = true })
+        {
+            transient.Show();
+            await Task.Delay(400);
+            var target = CaptureTarget.FromWindow(transient.Handle,"Temporary");
+            var session = new Recorder();
+            var running = session.Run(target,root,15,false,false,true);
+            try
+            {
+                await Until(() => session.Started,running);
+                await Task.Delay(1450);
+                transient.Close();
+                if (await Task.WhenAny(running, Task.Delay(15000)) != running)
+                    throw new TimeoutException("Closed window recording did not stop.");
+                var file = await running;
+                Check(session.SourceEnded && !target.Available(), "Closing the selected window ends recording");
+                Console.WriteLine(await Engine.Verify(engine,file,true));
+                File.Delete(file);
+            }
+            finally { session.Stop(); }
+        }
+    }
+
+    private static async Task TestFiles(string root, string video)
+    {
+        var existing = Path.Combine(root, "Existing.mp4");
+        File.WriteAllText(existing,"keep");
+        bool blocked = false;
+        try { await Media.Export(video,existing,250,1250,System.Threading.CancellationToken.None); }
+        catch (IOException) { blocked = true; }
+        Check(blocked && File.ReadAllText(existing)=="keep", "Existing output preserved");
+        File.Delete(existing);
+        string sidecar = Path.ChangeExtension(existing,".nowayshot");
+        File.WriteAllText(sidecar,"keep");
+        Check(Media.Reserved(existing),"Existing project reserves its video name");
+        File.Delete(sidecar);
+        File.WriteAllText(sidecar,"{\"video\":\"../Other.mp4\",\"version\":1,\"startMs\":0,\"endMs\":0}");
+        blocked = false;
+        try { ShotProject.Open(sidecar); }
+        catch (InvalidDataException) { blocked=true; }
+        Check(blocked,"Out-of-folder project path rejected");
+        File.Delete(sidecar);
+        var legacy = Path.ChangeExtension(video,".nowayshot");
+        File.WriteAllText(legacy,"{\"video\":\""+Path.GetFileName(video)+"\",\"version\":1,\"startMs\":10,\"endMs\":700}");
+        var upgraded = ShotProject.Open(legacy);
+        Check(upgraded.Start==10 && upgraded.End==700 && !upgraded.Style.Active,"Legacy project loaded without effect data");
+        File.Delete(legacy);
+        using (var cancel = new System.Threading.CancellationTokenSource())
+        {
+            cancel.Cancel();
+            try { await Media.Export(video,existing,250,1250,cancel.Token); throw new Exception("Cancellation ignored."); }
+            catch (OperationCanceledException) { }
+            Check(!File.Exists(existing) && Directory.GetFiles(root,".export-*").Length==0,"Cancelled export left no partial file");
+        }
+        var empty = Path.Combine(root,"Empty.partial.mp4");
+        File.WriteAllBytes(empty,new byte[]{0,0,0,80,109,111,111,118});
+        try { await Recovery.Restore(empty,System.Threading.CancellationToken.None); throw new Exception("Truncated header accepted."); }
+        catch (InvalidDataException) { }
+        Check(File.Exists(empty) && !File.Exists(Recovery.Destination(empty)), "Corrupt recovery kept input only");
+        File.Delete(empty);
     }
 
     private static async Task Test(Form sample)
@@ -157,6 +228,7 @@ static class Program
             await Media.Export(video, output, 300, 1500, System.Threading.CancellationToken.None);
             Console.WriteLine(await Engine.Verify(engine, output, true));
             Check(Math.Abs(await Media.Duration(output) - 1200) <= 200, "Trim, export and decode 1200 ms");
+            await TestFiles(root,video);
             var project = ShotProject.New(video);
             project.Save();
             project.Start = 300;
@@ -185,7 +257,7 @@ static class Program
             await Media.Frames(video, 500, 500, (ms, bytes) => rendered = bytes.Length > 1000, System.Threading.CancellationToken.None, style);
             Check(rendered, "Effects preview");
             string exported = "";
-            Check(await Batch.Export(new[] { project.FileName }, root, System.Threading.CancellationToken.None,
+            Check(await Batch.Export(new[] { project.FileName, video }, root, System.Threading.CancellationToken.None,
                 (n, log) => { exported=log; Console.WriteLine(log); }) == 1, "Batch effect render " + exported);
             var edited = Path.Combine(root, Path.GetFileNameWithoutExtension(video) + " - edited.mp4");
             Console.WriteLine(await Engine.Verify(engine, edited, true));
@@ -224,6 +296,7 @@ static class Program
             finally { desktop.Stop(); }
             await TestInterruption(target, engine, root);
             await TestEffects(root);
+            await TestLoss(root,engine);
             Directory.Delete(root);
         }
         finally { recorder.Stop(); }

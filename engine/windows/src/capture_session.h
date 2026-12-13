@@ -113,6 +113,8 @@ public:
         return backend_ == Backend::Dxgi ? dxgi_.context() : wgc_.context();
     }
 
+    bool sourceEnded() const { return backend_ == Backend::Wgc && wgc_.sourceEnded(); }
+
     bool usingDxgi() const { return backend_ == Backend::Dxgi; }
     bool wgcUnavailable() const { return wgcUnavailable_; }
 

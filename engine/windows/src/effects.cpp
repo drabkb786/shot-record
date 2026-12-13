@@ -57,6 +57,19 @@ struct Plan {
             if (point.click) clicks.push_back(point);
         }
     }
+    bool active(int t) const {
+        if (halo) {
+            const auto* point = last(points,t);
+            if (point && t-point->time <= 200) return true;
+        }
+        if (follow) {
+            const auto* point = last(clicks,t);
+            if (point && t-point->time < 2000) return true;
+        }
+        return std::any_of(effects.begin(), effects.end(), [t](const Effect& e) {
+            return e.start <= t && t < e.end;
+        });
+    }
     static const Position* last(const std::vector<Position>& data, int time) {
         const auto it = std::upper_bound(data.begin(), data.end(), time, [](int t, const Position& v) { return t < v.time; });
         return it == data.begin() ? nullptr : &*(it - 1);
@@ -149,10 +162,9 @@ void transform(const Plan& plan, int time, int w, int h, std::vector<BYTE>& bgra
     }
 }
 
-void decode(IMFSample* sample, int w, int h, std::vector<BYTE>& pixels) {
+void readPlanes(IMFSample* sample, std::vector<BYTE>& nv) {
     ComPtr<IMFMediaBuffer> buffer;
     check_hresult(sample->ConvertToContiguousBuffer(&buffer));
-    std::vector<BYTE> nv(size_t(w)*h*3/2);
     ComPtr<IMF2DBuffer> image;
     if (SUCCEEDED(buffer.As(&image))) {
         check_hresult(image->ContiguousCopyTo(nv.data(),DWORD(nv.size())));
@@ -164,6 +176,9 @@ void decode(IMFSample* sample, int w, int h, std::vector<BYTE>& pixels) {
         buffer->Unlock();
         if (length != nv.size()) throw std::runtime_error("Unexpected NV12 stride.");
     }
+}
+
+void expand(const std::vector<BYTE>& nv, int w, int h, std::vector<BYTE>& pixels) {
     for (int y=0;y<h;++y) {
         const BYTE* uv = nv.data()+w*h+(y/2)*w;
         for (int x=0;x<w;++x) {
@@ -255,8 +270,10 @@ void render(const wchar_t* video, const wchar_t* output, const Plan& plan) {
     bool doneVideo=false, doneAudio=!audio, wrote=false;
     int reported=-1, next=plan.start;
     auto startClock=steady_clock::now();
-    std::vector<BYTE> pixels(size_t(width)*height*4);
+    std::vector<BYTE> pixels;
     const DWORD bytes=width*height*3/2;
+    std::vector<BYTE> nv(bytes);
+    unsigned processed=0, unchanged=0;
     while (!doneVideo || !doneAudio) {
         DWORD index=0,flags=0;
         LONGLONG tick=0;
@@ -284,8 +301,13 @@ void render(const wchar_t* video, const wchar_t* output, const Plan& plan) {
         if (index!=vid) throw std::runtime_error("Unknown media track.");
         int ms=int(stamp/10000);
         if (preview && ms<next) continue;
-        decode(input.Get(),width,height,pixels);
-        transform(plan,ms,width,height,pixels);
+        bool active=plan.active(ms);
+        readPlanes(input.Get(),nv);
+        if (preview || active) {
+            if (pixels.empty()) pixels.resize(size_t(width)*height*4);
+            expand(nv,width,height,pixels);
+            if (active) transform(plan,ms,width,height,pixels);
+        }
         if (preview) {
             if (!wrote) startClock=steady_clock::now();
             emitFrame(ms,pixels,width,height);
@@ -298,7 +320,13 @@ void render(const wchar_t* video, const wchar_t* output, const Plan& plan) {
             check_hresult(MFCreateMemoryBuffer(bytes,&buffer));
             BYTE* dest;
             check_hresult(buffer->Lock(&dest,nullptr,nullptr));
-            convertBgraToNv12Bt709(pixels.data(),width*4,width,height,dest);
+            if (active) {
+                convertBgraToNv12Bt709(pixels.data(),width*4,width,height,dest);
+                ++processed;
+            } else {
+                std::memcpy(dest,nv.data(),bytes);
+                ++unchanged;
+            }
             check_hresult(buffer->Unlock());
             check_hresult(buffer->SetCurrentLength(bytes));
             check_hresult(MFCreateSample(&result));
@@ -312,7 +340,10 @@ void render(const wchar_t* video, const wchar_t* output, const Plan& plan) {
         wrote=true;
     }
     if (!wrote) throw std::runtime_error("No frames in the selection.");
-    if (writer) check_hresult(writer->Finalize());
+    if (writer) {
+        check_hresult(writer->Finalize());
+        std::cout << "frames " << processed << " " << unchanged << std::endl;
+    }
 }
 }
 
