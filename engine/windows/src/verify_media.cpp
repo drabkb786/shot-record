@@ -4,6 +4,7 @@
 #include <mfreadwrite.h>
 #include <wrl/client.h>
 #include <iostream>
+#include "level_meter.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -47,9 +48,56 @@ static int decode(const wchar_t* path, bool full) {
     return count > 0 && (!full || (count >= 10 && last - first >= 5000000)) ? 0 : 16;
 }
 
+static int inspectAudio(const wchar_t* path, LevelMeter& meter, UINT32& rate, UINT32& channels) {
+    ComPtr<IMFSourceReader> reader;
+    ComPtr<IMFMediaType> format, native;
+    const DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
+    if (FAILED(MFCreateSourceReaderFromURL(path, nullptr, &reader))) return -2;
+    if (FAILED(reader->GetNativeMediaType(stream, 0, &native))) return -1;
+    if (FAILED(reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE)) ||
+        FAILED(reader->SetStreamSelection(stream, TRUE)) ||
+        FAILED(MFCreateMediaType(&format)) ||
+        FAILED(format->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) ||
+        FAILED(format->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM)) ||
+        FAILED(format->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16)) ||
+        FAILED(reader->SetCurrentMediaType(stream, nullptr, format.Get()))) return -2;
+    ComPtr<IMFMediaType> actual;
+    UINT32 bits = 0;
+    if (FAILED(reader->GetCurrentMediaType(stream, &actual)) ||
+        FAILED(actual->GetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, &bits)) || bits != 16 ||
+        FAILED(actual->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate)) || !rate ||
+        FAILED(actual->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &channels)) || !channels) return -2;
+
+    bool samples = false;
+    for (;;) {
+        ComPtr<IMFSample> sample;
+        DWORD flags = 0;
+        if (FAILED(reader->ReadSample(stream, 0, nullptr, &flags, nullptr, &sample)) ||
+            (flags & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED))) return -2;
+        if (sample) {
+            ComPtr<IMFMediaBuffer> buffer;
+            BYTE* data = nullptr;
+            DWORD length = 0;
+            if (FAILED(sample->ConvertToContiguousBuffer(&buffer)) ||
+                FAILED(buffer->Lock(&data, nullptr, &length))) return -2;
+            meter.measure(data, length);
+            samples = samples || length >= channels * 2;
+            buffer->Unlock();
+        }
+        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
+    }
+    return samples ? meter.peak : -2;
+}
+
 int verifyMedia(const wchar_t* path, bool full) {
     if (FAILED(MFStartup(MF_VERSION))) return 10;
     const int result = decode(path, full);
+    if (full && result == 0) {
+        LevelMeter meter;
+        UINT32 rate = 0, channels = 0;
+        int peak = inspectAudio(path, meter, rate, channels);
+        std::cout << "audio_peak=" << peak << " active_ms=" << meter.activeMs(rate, channels) << std::endl;
+    }
     MFShutdown();
     return result;
 }

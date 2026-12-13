@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mf_encoder.h"
+#include "level_meter.h"
 
 #include <Windows.h>
 
@@ -148,6 +149,8 @@ public:
     void beginTimeline();
     void setPaused(bool paused);
     void stop();
+    LevelMeter systemLevel;
+    LevelMeter microphoneLevel;
     void pushSystem(const BYTE* data, DWORD byteCount);
     void pushMicrophone(const BYTE* data, DWORD byteCount);
 
@@ -159,7 +162,7 @@ private:
         DWORD byteCount,
         const AudioInputFormat& sourceFormat,
         double gain,
-        AudioDecimatorState& decimator);
+        AudioDecimatorState& decimator, LevelMeter& level);
     bool pop(std::vector<BYTE>& queue, bool& starved, std::vector<BYTE>& chunk, size_t byteCount);
     void resetSources();
     void mixLoop();

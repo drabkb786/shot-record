@@ -201,13 +201,15 @@ namespace NowayShot
             captured = new Effects();
             held = true;
             if (TrackCursor.IsChecked == true) pointerTimer.Start();
-            string state = "READY", error = null;
+            string state = "READY", error = null, warning = null;
             try
             {
                 lastVideo = await session.Run(target, folder, fps, Microphone.IsChecked == true,
                     Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice),
                     Camera.IsChecked == true ? CameraCorner.SelectedIndex : -1);
                 state = "SAVED";
+                warning = session.Stats?.Warning(Microphone.IsChecked == true, Sound.IsChecked == true,
+                    Camera.IsChecked == true, elapsed.ElapsedMilliseconds);
                 pointerTimer.Stop();
                 Remember(lastVideo);
                 try
@@ -240,6 +242,7 @@ namespace NowayShot
                 session = null;
                 SetUI(state, false);
                 if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                if (warning != null) Hint.Text = warning;
                 if (sourceEnded)
                 {
                     selectedArea = null;
@@ -308,7 +311,7 @@ namespace NowayShot
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot 0.5.0  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot 0.6.0  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();

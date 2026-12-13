@@ -95,7 +95,7 @@ namespace NowayShot
             {
                 var text = check.StandardOutput.ReadToEndAsync();
                 var warnings = check.StandardError.ReadToEndAsync();
-                if (!await Task.Run(() => check.WaitForExit(20000)))
+                if (!await Task.Run(() => check.WaitForExit(full ? 60000 : 20000)))
                 {
                     check.Kill();
                     throw new TimeoutException("The video check timed out. The original file was kept.");
@@ -116,6 +116,7 @@ namespace NowayShot
         private string lastError;
         private readonly Stopwatch lifetime = new Stopwatch();
         public event Action<string> Changed;
+        public CaptureStats Stats { get; private set; }
         public bool SourceEnded { get; private set; }
         public bool Started { get; private set; }
         public bool Paused { get; private set; }
@@ -169,6 +170,7 @@ namespace NowayShot
                 if (message == null || !message.TryGetValue("event", out object kind)) continue;
                 switch (kind as string)
                 {
+                    case "capture-stats": Stats = CaptureStats.From(message); continue;
                     case "source-ended": SourceEnded = true; continue;
                     case "recording-started": Started = true; break;
                     case "recording-paused": Paused = true; break;
@@ -188,7 +190,7 @@ namespace NowayShot
                     lastError = line.Substring(6).Trim();
         }
 
-        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1)
+        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1, bool setupTest = false)
         {
             if (process != null || Partial != null) throw new InvalidOperationException("This session has already been used.");
             Directory.CreateDirectory(folder);
@@ -199,7 +201,7 @@ namespace NowayShot
             Partial = Path.Combine(folder, name + ".partial.mp4");
             string engine = await Task.Run(Engine.Prepare);
             if (stopping) throw new OperationCanceledException();
-            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera);
+            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera, setupTest);
             string args = Media.QuoteForCapture(request) + " " + Media.Quote(Partial);
             using (var child = Engine.Start(engine, args))
             {

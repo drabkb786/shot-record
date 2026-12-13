@@ -864,7 +864,7 @@ void AudioMixer::pushSystem(const BYTE* data, DWORD byteCount) {
         if (paused_) {
             return;
         }
-        append(systemQueue_, systemStarved_, data, byteCount, systemFormat_, 1.0, systemDecimator_);
+        append(systemQueue_, systemStarved_, data, byteCount, systemFormat_, 1.0, systemDecimator_, systemLevel);
     }
     cv_.notify_all();
 }
@@ -882,7 +882,7 @@ void AudioMixer::pushMicrophone(const BYTE* data, DWORD byteCount) {
 
         append(
             microphoneQueue_, microphoneStarved_, data, byteCount, microphoneFormat_, 1.0,
-            microphoneDecimator_);
+            microphoneDecimator_, microphoneLevel);
     }
     cv_.notify_all();
 }
@@ -894,7 +894,7 @@ void AudioMixer::append(
     DWORD byteCount,
     const AudioInputFormat& sourceFormat,
     double gain,
-    AudioDecimatorState& decimator) {
+    AudioDecimatorState& decimator, LevelMeter& level) {
     if (!data || byteCount == 0) {
         return;
     }
@@ -904,6 +904,7 @@ void AudioMixer::append(
     }
 
     convertAudioWithGain(data, byteCount, sourceFormat, format_, gain, gainBuffer_, decimator);
+    if (timelineStarted_ && format_.bitsPerSample == 16) level.measure(gainBuffer_.data(), gainBuffer_.size());
 
     if (starved) {
         uint64_t lagFrames = 0;

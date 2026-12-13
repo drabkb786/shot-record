@@ -127,8 +127,10 @@ add_executable(webcam_preview_bitmap_test
 target_compile_options(webcam_preview_bitmap_test PRIVATE /EHsc /W4 /utf-8)
 
 set_target_properties(wgc-capture PROPERTIES OUTPUT_NAME "NowayShot.Capture")
+add_executable(level_meter_test src/level_meter_test.cpp)
+target_compile_options(level_meter_test PRIVATE /EHsc /W4 /utf-8)
 enable_testing()
-foreach(check IN ITEMS webcam_format frame_visibility frame_slot_clock webcam_preview_bitmap)
+foreach(check IN ITEMS level_meter webcam_format frame_visibility frame_slot_clock webcam_preview_bitmap)
   add_test(NAME ${check} COMMAND ${check}_test)
 endforeach()
 

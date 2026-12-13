@@ -69,6 +69,16 @@ static class Program
             await Task.Run(() => child.WaitForExit());
             Check(child.ExitCode == 0, "Synthetic video with 440 Hz audio");
         }
+        var metrics = new CaptureStats { MicPeak = 9600, MicMs = 1150, CameraUpdates = 50, LastCameraMs = 2270 };
+        var sampleReport = SetupCheck.Inspect(await Engine.Verify(Engine.Prepare(), source, true), metrics, 25, true, true, true, false);
+        Check(sampleReport[1].Passed == true && sampleReport[2].Passed == false && sampleReport[3].Passed == true &&
+            sampleReport[4].Passed == true, "Decoded AAC tone and isolated silent PC audio");
+        var quiet = SetupCheck.Inspect("H264 640x480 decoded=240 span_ms=7967\naudio_peak=0 active_ms=0",
+            metrics, 30, true, false, true, false);
+        Check(quiet[0].Passed == true && quiet[2].Passed == null && quiet[3].Passed == false &&
+            quiet[4].Passed == false, "Silent export and stale webcam flagged");
+        Check(!SetupCheck.Summary(sampleReport, 25).Contains(source) && metrics.Warning(true,true,true,8000).Contains("webcam"),
+            "Summary omits source paths and warns about stale camera");
         var token = System.Threading.CancellationToken.None;
         var style = new Effects { Halo = true, Follow = true };
         style.Cues.Add(new Cue { Kind=2, Start=0, End=2000, X=0, Y=0, W=5000, H=5000 });
@@ -219,7 +229,9 @@ static class Program
             recorder.Stop();
             string video = await capture;
             Check(File.Exists(video) && !File.Exists(recorder.Partial), "Final MP4 and no partial");
-            Console.WriteLine(await Engine.Verify(engine, video, true));
+            string decoded = await Engine.Verify(engine, video, true);
+            Console.WriteLine(decoded);
+            Check(recorder.Stats != null && decoded.Contains("audio_peak=-1 "), "Video-only capture has no audio stream");
             Check(new FileInfo(video).Length > 1000, "Video decodes from beginning to end");
             long duration = await Media.Duration(video);
             Console.WriteLine("Original length " + duration);

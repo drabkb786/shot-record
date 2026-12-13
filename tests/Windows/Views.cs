@@ -29,6 +29,38 @@ internal static class Views
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    private static async Task SetupTest(MainWindow main)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Noway test " + Guid.NewGuid().ToString("N"));
+        var target = CaptureTarget.List(false)[0].WithArea(new System.Drawing.Rectangle(0,0,352,240));
+        var check = new SetupWindow(target, directory, 30, false, false, true, -1, null, null) { Owner = main };
+        check.Show();
+        try
+        {
+            Require(!Directory.Exists(directory) && check.Begin.IsVisible, "Test waits for explicit start");
+            Click(check.Begin);
+            var time = Stopwatch.StartNew();
+            while (!check.Complete && time.Elapsed.TotalSeconds < 65) await Task.Delay(100);
+            Console.WriteLine(check.Heading.Text + " " + check.Guidance.Text);
+            foreach (CheckResult row in check.Readings.Items) Console.WriteLine(row.Name + " " + row.State + " " + row.Detail);
+            Require(check.Complete && File.Exists(check.FilePath) && check.Play.IsVisible && check.Copy.IsVisible,
+                "Timed setup check saved and analyzed the MP4");
+            Require(check.Readings.Items.Count == 5 && ((CheckResult)check.Readings.Items[0]).Passed == true &&
+                ((CheckResult)check.Readings.Items[4]).Passed == null, "Video passed with camera off");
+            long duration = await Media.Duration(check.FilePath);
+            Require(duration >= 7000 && duration < 9700, "Native eight-second stop " + duration + " ms");
+            Require(Directory.GetFiles(directory, "*.partial.mp4", SearchOption.AllDirectories).Length == 0,
+                "Test did not leave partial files");
+            check.Location.Text = @"Saved locally  ·  Videos\Noway Shot\Setup tests";
+            Snapshot(check, "NowayShot-SetupTest.png");
+        }
+        finally
+        {
+            check.Close();
+            if (check.Complete && Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+    }
+
     public static int Run(string video)
     {
         int result = 1;
@@ -44,12 +76,14 @@ internal static class Views
                 Require(main.Microphone.IsChecked == false && main.Sound.IsChecked == false &&
                     main.MicDevice.SelectedIndex == 0 && main.OutputDevice.SelectedIndex == 0, "Audio off and defaults selected");
                 main.DirectoryLabel.Text = @"Videos\Noway Shot";
+                Require(main.SetupButton.IsEnabled, "Test setup available for a selected display");
                 Snapshot(main, "NowayShot.png");
                 main.AreaMode.IsChecked = true;
-                Require(!main.Record.IsEnabled && !main.PreviewButton.IsEnabled && main.AreaButton.IsVisible,
+                Require(!main.Record.IsEnabled && !main.PreviewButton.IsEnabled && !main.SetupButton.IsEnabled && main.AreaButton.IsVisible,
                     "Area mode cannot silently capture a full screen");
                 main.Display.IsChecked = true;
                 Require(main.Record.IsEnabled, "Return to display mode");
+                await SetupTest(main);
                 var editor = new EditorWindow(ShotProject.Open(video)) { Owner = main };
                 editor.Show();
                 var timeout = Stopwatch.StartNew();

@@ -8,7 +8,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../../build/NowayShot.ico</ApplicationIcon>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Product>Noway Shot</Product>
     <Company>Noway</Company>
     <Description>Record your screen, windows and audio</Description>

@@ -40,13 +40,13 @@ jobs:
           } finally {
             if (!$app.HasExited) { $app.CloseMainWindow() | Out-Null }
           }
-      - name: Check out previous 0.4.0 installer sources
+      - name: Check out previous 0.5.0 installer sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: f1692c27d996b51fe08d89759075352f0e60b43e
+          ref: 4cff5a18888d5b154ac36c6531ad46b0b26a171c
           path: build/previous
-      - name: Build and install version 0.4.0
+      - name: Build and install version 0.5.0
         working-directory: build/previous
         run: |
           cmake -S engine/windows -B build/native -A x64
@@ -56,17 +56,17 @@ jobs:
           ./tools/windows/Package.ps1
           $target = Join-Path $env:RUNNER_TEMP "Noway QA"
           $old = Start-Process .\build\package\NowayShot-Setup-x64.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$target""" -Wait -PassThru
-          if ($old.ExitCode -ne 0 -or (Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.4.0.0") { throw "Previous version not installed" }
+          if ($old.ExitCode -ne 0 -or (Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.5.0.0") { throw "Previous version not installed" }
           Set-Content "$target\Upgrade.nowayshot" "retain"
       - name: Test per-user setup upgrade and removal
         run: |
           $target = Join-Path $env:RUNNER_TEMP "Noway QA"
           $setup = Start-Process .\build\package\NowayShot-Setup-x64.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Installer failed" }
-          if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.5.0.0") { throw "Version mismatch" }
+          if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.6.0.0") { throw "Version mismatch" }
           if ((Get-Content "$target\Upgrade.nowayshot") -ne "retain") { throw "Existing project lost" }
           if ((Get-FileHash "$target\NOTICE.txt").Hash -ne (Get-FileHash "NOTICE.txt").Hash) { throw "License notice mismatch" }
-          Write-Host "PASS Upgrade from 0.4.0, project retention and notices"
+          Write-Host "PASS Upgrade from 0.5.0, project retention and notices"
           $installed = (Get-FileHash "$target\NowayShot.exe").Hash
           if ($installed -ne (Get-FileHash ".\build\package\NowayShot.exe").Hash) { throw "Installed file mismatch" }
           $remove = Start-Process "$target\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru

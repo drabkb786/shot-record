@@ -112,11 +112,16 @@ struct CaptureControl {
         cv.notify_all();
     }
 
-    void waitForStop() {
+    void waitForStop(bool setupTest) {
         std::unique_lock lock(stopMutex);
-
-        while (!stopRequested.load()) {
-            stopCv.wait_for(lock, std::chrono::milliseconds(200));
+        if (setupTest) {
+            if (!stopCv.wait_until(lock, recordingStartedAt + std::chrono::seconds(8),
+                    [&] { return stopRequested.load(); })) {
+                lock.unlock();
+                requestStop();
+            }
+        } else {
+            stopCv.wait(lock, [&] { return stopRequested.load(); });
         }
     }
 };
@@ -881,6 +886,8 @@ int wmain(int argc, wchar_t* argv[]) {
     int latestWebcamHeight = 0;
     uint64_t latestWebcamSequence = 0;
     bool hasVisibleWebcamFrame = false;
+    uint64_t cameraUpdates = 0;
+    int64_t lastCameraHns = 0;
 
     std::timed_mutex frameMutex;
     std::condition_variable_any frameCv;
@@ -1008,6 +1015,8 @@ int wmain(int argc, wchar_t* argv[]) {
                         latestWebcamHeight = candidateWebcamFrame.height;
                         latestWebcamSequence = candidateWebcamFrame.sequence;
                         hasVisibleWebcamFrame = true;
+                        ++cameraUpdates;
+                        lastCameraHns = tickStartHns;
                         pictureChanged = pictureChanged || !writeSeparateWebcam;
                     }
                 }
@@ -1302,7 +1311,7 @@ int wmain(int argc, wchar_t* argv[]) {
     std::cout << "{\"event\":\"recording-started\",\"schemaVersion\":2}" << std::endl;
     std::cout << "Recording started" << std::endl;
 
-    control.waitForStop();
+    control.waitForStop(findBool(request, "setupTest", false));
 
     if (audioMixer) {
         audioMixer->setPaused(true);
@@ -1430,6 +1439,14 @@ int wmain(int argc, wchar_t* argv[]) {
     }
 
     if (!encodeFailed && screenFinalized) {
+        const LevelMeter mic = audioMixer ? audioMixer->microphoneLevel : LevelMeter{};
+        const LevelMeter pc = audioMixer ? audioMixer->systemLevel : LevelMeter{};
+        std::cout << "{\"event\":\"capture-stats\",\"micPeak\":" << mic.peak
+                  << ",\"micMs\":" << mic.activeMs(encoderAudioFormat.sampleRate, encoderAudioFormat.channels)
+                  << ",\"pcPeak\":" << pc.peak
+                  << ",\"pcMs\":" << pc.activeMs(encoderAudioFormat.sampleRate, encoderAudioFormat.channels)
+                  << ",\"cameraUpdates\":" << cameraUpdates
+                  << ",\"lastCameraMs\":" << lastCameraHns / 10000 << "}" << std::endl;
         std::cout << "{\"event\":\"recording-stopped\",\"schemaVersion\":2,\"screenPath\":\""
                   << jsonEscape(config.outputPath) << "\"";
         if (writeSeparateWebcam) {
