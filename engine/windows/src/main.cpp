@@ -466,10 +466,6 @@ HWND parseWindowHandle(const std::string& value) {
 
 bool parseConfig(const std::string& json, CaptureConfig& config) {
     config.schemaVersion = findInt(json, "schemaVersion", 1);
-    config.outputPath = findString(json, "screenPath");
-    if (config.outputPath.empty()) {
-        config.outputPath = findString(json, "outputPath");
-    }
     if (config.outputPath.empty()) {
         return false;
     }
@@ -549,6 +545,8 @@ void readCaptureCommands(CaptureControl& control, const std::function<void(bool)
 
 }
 
+int verifyMedia(const wchar_t* path, bool full);
+
 int wmain(int argc, wchar_t* argv[]) {
 
     if (!enablePerMonitorV2DpiAwareness()) {
@@ -564,7 +562,12 @@ int wmain(int argc, wchar_t* argv[]) {
 
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
 
+    if (argc != 3) return 1;
+    if (wcscmp(argv[1], L"--verify") == 0 || wcscmp(argv[1], L"--decode") == 0) {
+        return verifyMedia(argv[2], wcscmp(argv[1], L"--decode") == 0);
+    }
     CaptureConfig config;
+    config.outputPath = wideToUtf8(argv[2]);
     if (!parseConfig(wideToUtf8(argv[1]), config)) {
         std::cerr << "ERROR: Failed to parse config JSON" << std::endl;
         return 1;
@@ -611,7 +614,9 @@ int wmain(int argc, wchar_t* argv[]) {
         }
     } else if (config.sourceType == "window") {
         HWND window = parseWindowHandle(config.windowHandle);
-        if (!window || !IsWindow(window)) {
+        DWORD owner = 0;
+        if (!window || !IsWindow(window) || !GetWindowThreadProcessId(window, &owner) ||
+            owner != static_cast<DWORD>(findInt64(wideToUtf8(argv[1]), "ownerPid", 0))) {
             std::cerr << "ERROR: Native window capture requires a valid HWND" << std::endl;
             return 1;
         }

@@ -29,6 +29,7 @@ add_executable(wgc-capture
   src/dxgi_duplication_session.cpp
   src/dxgi_duplication_session.h
   src/main.cpp
+  src/verify_media.cpp
   src/mf_encoder.cpp
   src/mf_encoder.h
   src/monitor_utils.cpp

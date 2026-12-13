@@ -1,0 +1,282 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace NowayShot
+{
+    public partial class MainWindow : Window
+    {
+        private const int ToggleId = 141, PauseId = 142;
+        private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        private readonly Stopwatch elapsed = new Stopwatch();
+        private readonly string preferences = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Noway Shot", "folder.txt");
+        private IntPtr hwnd;
+        private Recorder session;
+        private string folder;
+        private string lastVideo;
+        private string shortcuts;
+        private bool closeAfter;
+        private bool pendingPause;
+        private bool lowSpace;
+        private int diskInterval;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Noway Shot");
+            try
+            {
+                if (File.Exists(preferences))
+                {
+                    string saved = File.ReadAllText(preferences);
+                    if (Path.IsPathRooted(saved) && Directory.Exists(saved)) folder = saved;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            SetFolderLabel();
+            timer.Tick += Tick;
+            Closing += ClosingWindow;
+            SourceInitialized += Setup;
+            Closed += (s, e) => { UnregisterHotKey(hwnd, ToggleId); UnregisterHotKey(hwnd, PauseId); };
+        }
+
+        private void Setup(object sender, EventArgs e)
+        {
+            hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(hwnd).AddHook(Shortcut);
+            bool toggle = RegisterHotKey(hwnd, ToggleId, 0x4006, 0x78);
+            bool pause = RegisterHotKey(hwnd, PauseId, 0x4006, 0x79);
+            shortcuts = (toggle ? "Ctrl + Shift + F9   Start / stop" : "Start shortcut unavailable") +
+                (pause ? "       Ctrl + Shift + F10   Pause" : "       Pause shortcut unavailable");
+            Hint.Text = shortcuts;
+            RefreshTargets();
+        }
+
+        private IntPtr Shortcut(IntPtr handle, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            if (msg == 0x0312 && IsEnabled)
+            {
+                if (w.ToInt32() == ToggleId && Record.IsEnabled) RecordClicked(this, null);
+                if (w.ToInt32() == PauseId && Pause.IsEnabled) PauseClicked(this, null);
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
+        private void RefreshTargets()
+        {
+            var previous = Targets.SelectedItem as CaptureTarget;
+            var sources = CaptureTarget.List(WindowMode.IsChecked == true);
+            Targets.ItemsSource = sources;
+            Targets.SelectedItem = sources.FirstOrDefault(t => t.Handle == previous?.Handle && t.Title == previous?.Title)
+                                      ?? sources.FirstOrDefault();
+            Record.IsEnabled = sources.Count > 0;
+            Hint.Text = sources.Count == 0 ? "Open or restore a window, then refresh the list." : shortcuts;
+        }
+
+        private void SourceChanged(object sender, RoutedEventArgs e)
+        {
+            if (IsLoaded) RefreshTargets();
+        }
+
+        private void Selection(object sender, SelectionChangedEventArgs e)
+        {
+            if (session == null && Record != null) Record.IsEnabled = Targets.SelectedItem != null;
+            Targets.ToolTip = Targets.SelectedItem?.ToString();
+        }
+
+        private void Reload(object sender, RoutedEventArgs e) => RefreshTargets();
+
+        private void SetFolderLabel()
+        {
+            DirectoryLabel.Text = folder;
+            DirectoryLabel.ToolTip = folder;
+        }
+
+        private void ChooseFolder(object sender, RoutedEventArgs e)
+        {
+            using (var picker = new Forms.FolderBrowserDialog { Description = "Choose a recording folder", SelectedPath = folder })
+            {
+                if (picker.ShowDialog() != Forms.DialogResult.OK) return;
+                folder = picker.SelectedPath;
+                SetFolderLabel();
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(preferences));
+                    File.WriteAllText(preferences, folder);
+                }
+                catch (Exception ex) { Report("Folder chosen for this session only. " + ex.Message); }
+            }
+        }
+
+        private void Tick(object sender, EventArgs e)
+        {
+            var current = session;
+            if (current == null) return;
+            var time = elapsed.Elapsed;
+            Clock.Text = $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
+            if (current.Started && !current.Stopping && ++diskInterval % 25 == 0 &&
+                Storage.Check(folder) == SpaceStatus.Blocked)
+            {
+                lowSpace = true;
+                Stop();
+            }
+        }
+
+        private void SetUI(string state, bool active, bool saving = false)
+        {
+            Status.Text = state;
+            Settings.IsEnabled = !active;
+            Settings.Opacity = active ? .66 : 1;
+            Record.IsEnabled = !saving && (active || Targets.SelectedItem != null);
+            RecordText.Text = saving ? "Saving video…" : active ? "Stop recording" : "Start recording";
+            RecordMark.CornerRadius = new CornerRadius(active ? 2 : 7);
+            Pause.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            Pause.IsEnabled = active && !saving && !pendingPause && session?.Started == true;
+            bool paused = session?.Paused == true;
+            Pause.Content = paused ? "Resume" : "Pause";
+            Signal.Fill = paused ? Brushes.Gold : new SolidColorBrush(Color.FromRgb(255, 100, 94));
+            Title = active ? state + "  ·  Noway Shot" : "Noway Shot";
+            Hint.Text = shortcuts;
+        }
+
+        private void SessionChanged(string kind)
+        {
+            if (session == null) return;
+            if (kind == "recording-stopped")
+            {
+                elapsed.Stop();
+                SetUI("CHECKING VIDEO", true, true);
+                return;
+            }
+            if (session.Stopping) return;
+            pendingPause = false;
+            if (session.Paused) elapsed.Stop(); else elapsed.Start();
+            SetUI(session.Paused ? "PAUSED" : "RECORDING", true);
+        }
+
+        private async void RecordClicked(object sender, RoutedEventArgs e)
+        {
+            if (session != null) { Stop(); return; }
+            if (!(Targets.SelectedItem is CaptureTarget target)) return;
+            int fps = int.Parse((string)((ComboBoxItem)Rate.SelectedItem).Tag);
+            if (Storage.Check(folder) == SpaceStatus.Warn &&
+                MessageBox.Show(this, "Less than 2 GB free. Record here anyway?", "Low disk space",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            lowSpace = pendingPause = false;
+            diskInterval = 0;
+            session = new Recorder();
+            session.Changed += SessionChanged;
+            elapsed.Reset();
+            Clock.Text = "00:00:00";
+            SetUI("STARTING", true);
+            timer.Start();
+            string state = "READY", error = null;
+            try
+            {
+                lastVideo = await session.Run(target, folder, fps, Microphone.IsChecked == true,
+                    Sound.IsChecked == true, CursorToggle.IsChecked == true);
+                state = "SAVED";
+                FooterTitle.Text = "Last recording";
+                FooterDetail.Text = Path.GetFileName(lastVideo);
+                FooterDetail.ToolTip = lastVideo;
+                Play.Visibility = Visibility.Visible;
+            }
+            catch (OperationCanceledException) { state = "CANCELLED"; }
+            catch (Exception ex)
+            {
+                state = "RECORDING FAILED";
+                error = ex.Message;
+                if (error.IndexOf("WASAPI", StringComparison.OrdinalIgnoreCase) >= 0)
+                    error += "\nCheck Windows audio devices and microphone access, or turn off the unavailable audio input.";
+                if (File.Exists(session.Partial)) error += "\nAn unfinished file was kept at\n" + session.Partial;
+            }
+            finally
+            {
+                elapsed.Stop();
+                timer.Stop();
+                session.Changed -= SessionChanged;
+                session = null;
+                SetUI(state, false);
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                if (lowSpace) Hint.Text = "Stopped automatically because disk space was low.";
+            }
+            if (error != null) Report(error);
+            if (closeAfter) Close();
+        }
+
+        private void Stop()
+        {
+            if (session == null || session.Stopping) return;
+            elapsed.Stop();
+            session.Stop();
+            SetUI("SAVING", true, true);
+        }
+
+        private void PauseClicked(object sender, RoutedEventArgs e)
+        {
+            if (session == null || !Pause.IsEnabled || pendingPause) return;
+            pendingPause = true;
+            Pause.IsEnabled = false;
+            session.TogglePause();
+        }
+
+        private void ClosingWindow(object sender, CancelEventArgs e)
+        {
+            if (session == null) return;
+            e.Cancel = true;
+            closeAfter = true;
+            Stop();
+        }
+
+        private void PlayClicked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (!File.Exists(lastVideo)) throw new FileNotFoundException("The recording was moved or deleted.");
+                Process.Start(new ProcessStartInfo(lastVideo) { UseShellExecute = true });
+            }
+            catch (Exception ex) { Report(ex.Message); }
+        }
+
+        private void OpenLocation(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = false });
+            }
+            catch (Exception ex) { Report(ex.Message); }
+        }
+
+        private void Report(string text) =>
+            MessageBox.Show(this, text, "Noway Shot", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        private void ShowAbout(object sender, RoutedEventArgs e)
+        {
+            new Window
+            {
+                Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new TextBox { Text = "Noway Shot 0.2.0  •  Windows x64\n\n" + Engine.Notices(),
+                    IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+            }.ShowDialog();
+        }
+
+        [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr h, int id, uint modifiers, uint vk);
+        [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr h, int id);
+    }
+}

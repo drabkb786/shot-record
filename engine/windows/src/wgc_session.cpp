@@ -191,12 +191,6 @@ bool WgcSession::applySessionOptions(bool captureCursor) {
         }
     }
 
-    try {
-        session_.IsBorderRequired(false);
-    } catch (...) {
-
-    }
-
     if (includeSecondaryWindows_ && !secondaryWindowsReported_) {
         bool applied = false;
 #if defined(NTDDI_WIN11_GE)

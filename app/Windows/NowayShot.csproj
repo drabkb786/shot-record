@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../build/NowayShot.ico</ApplicationIcon>
+    <Version>0.2.0</Version>
+    <Product>Noway Shot</Product>
+    <Company>Noway</Company>
+    <Description>Record your screen, windows and audio</Description>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <EmbeddedResource Include="../../build/native/Release/NowayShot.Capture.exe" LogicalName="Capture.exe" />
+    <EmbeddedResource Include="../../NOTICE.txt" LogicalName="Notices" />
+  </ItemGroup>
+</Project>

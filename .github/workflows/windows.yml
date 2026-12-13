@@ -5,6 +5,7 @@ on:
     paths:
       - "app/**"
       - "engine/**"
+      - "tests/Windows/**"
       - "tools/windows/**"
       - ".github/workflows/windows.yml"
       - "NOTICE.txt"
@@ -25,3 +26,26 @@ jobs:
         run: cmake --build build/native --config Release --parallel 4
       - name: Test capture engine
         run: ctest --test-dir build/native -C Release --output-on-failure
+      - name: Build Windows app and installer
+        run: ./tools/windows/Package.ps1
+      - name: Test Windows launch
+        run: |
+          $app = Start-Process .\build\package\NowayShot.exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(20000)) { throw "Startup timed out" }
+            Start-Sleep 2
+            $app.Refresh()
+            if ($app.HasExited -or !$app.MainWindowHandle.ToInt64()) { throw "No app window" }
+            Write-Host $app.MainWindowTitle
+          } finally {
+            if (!$app.HasExited) { $app.CloseMainWindow() | Out-Null }
+          }
+      - name: Save Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NowayShot-Windows-x64
+          path: build/package/
+          if-no-files-found: error
+      - name: Record test window and decode MP4
+        timeout-minutes: 3
+        run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe

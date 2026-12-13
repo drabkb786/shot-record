@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace NowayShot
+{
+    internal sealed class CaptureTarget
+    {
+        public string Title { get; }
+        public IntPtr Handle { get; }
+        private readonly uint pid;
+        private readonly string device;
+        private readonly Rectangle bounds;
+        public bool IsWindow => Handle != IntPtr.Zero;
+        public override string ToString() => Title;
+
+        private CaptureTarget(string title, IntPtr handle, uint process, string display, Rectangle rect)
+        {
+            Title = title;
+            Handle = handle;
+            pid = process;
+            device = display;
+            bounds = rect;
+        }
+
+        public static CaptureTarget FromWindow(IntPtr handle, string name)
+        {
+            if (handle == IntPtr.Zero || GetWindowThreadProcessId(handle, out uint process) == 0)
+                throw new InvalidOperationException("That window is no longer available.");
+            return new CaptureTarget(name, handle, process, null, Rectangle.Empty);
+        }
+
+        public static List<CaptureTarget> List(bool windows)
+        {
+            var targets = new List<CaptureTarget>();
+            if (!windows)
+            {
+                int i = 0;
+                foreach (var screen in Screen.AllScreens.OrderByDescending(s => s.Primary))
+                {
+                    var rect = screen.Bounds;
+                    var label = $"Display {++i}   ·   {rect.Width} × {rect.Height}" + (screen.Primary ? "   ·   Main" : "");
+                    targets.Add(new CaptureTarget(label, IntPtr.Zero, 0, screen.DeviceName, rect));
+                }
+                return targets;
+            }
+            int self = Process.GetCurrentProcess().Id;
+            EnumWindows((h, unused) =>
+            {
+                if (!IsWindowVisible(h) || IsIconic(h) || h == GetShellWindow() ||
+                    GetWindowThreadProcessId(h, out uint owner) == 0 || owner == self) return true;
+                if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
+                var buffer = new StringBuilder(512);
+                if (GetWindowText(h, buffer, buffer.Capacity) > 0 && !string.IsNullOrWhiteSpace(buffer.ToString()))
+                    targets.Add(new CaptureTarget(buffer.ToString(), h, owner, null, Rectangle.Empty));
+                return true;
+            }, IntPtr.Zero);
+            return targets;
+        }
+
+        public string Request(int fps, bool mic, bool sound, bool cursor)
+        {
+            if (IsWindow)
+            {
+                if (GetWindowThreadProcessId(Handle, out uint current) == 0 || pid != current ||
+                    !IsWindowVisible(Handle) || IsIconic(Handle))
+                    throw new InvalidOperationException("Restore the selected window and refresh the list.");
+            }
+            else if (!Screen.AllScreens.Any(s => s.DeviceName == device && s.Bounds == bounds))
+                throw new InvalidOperationException("Your display layout changed. Refresh the source list.");
+            return new JavaScriptSerializer().Serialize(new
+            {
+                schemaVersion = 2,
+                sourceType = IsWindow ? "window" : "display",
+                windowHandle = Handle.ToInt64().ToString(CultureInfo.InvariantCulture),
+                ownerPid = pid,
+                hasDisplayBounds = !IsWindow,
+                displayX = bounds.X, displayY = bounds.Y,
+                displayW = bounds.Width, displayH = bounds.Height,
+                fps,
+                captureMic = mic, captureSystemAudio = sound, captureCursor = cursor
+            });
+        }
+
+        private delegate bool Visitor(IntPtr handle, IntPtr data);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(Visitor callback, IntPtr data);
+        [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr handle);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr handle);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr handle, StringBuilder text, int limit);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr handle, int attribute, out int value, int size);
+    }
+}
