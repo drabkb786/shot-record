@@ -36,6 +36,22 @@ static class Program
         Check(engine == Engine.Prepare(), "Embedded helper verifies on second launch");
         string root = Path.Combine(Path.GetTempPath(), "Noway's test ü " + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
+        var devices = await Media.Devices();
+        Console.WriteLine("PASS Device enumeration, active endpoints=" + devices.Count);
+        var target = CaptureTarget.FromWindow(sample.Handle, "Test surface");
+        var area = target.WithArea(new Rectangle(68, 61, 320, 200));
+        using (var preview = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20)))
+        {
+            bool seen = false;
+            await Media.Preview(area, true, bytes =>
+            {
+                using (var stream = new MemoryStream(bytes))
+                using (var frame = new Bitmap(stream))
+                    seen = frame.Width == 320 && frame.Height == 200;
+                preview.Cancel();
+            }, preview.Token);
+            Check(seen, "Live area preview, 320 x 200");
+        }
         var recorder = new Recorder();
         recorder.Changed += Console.WriteLine;
         var capture = recorder.Run(CaptureTarget.FromWindow(sample.Handle, "Test surface"), root, 30, false, false, true);
@@ -54,14 +70,24 @@ static class Program
             Check(File.Exists(video) && !File.Exists(recorder.Partial), "Final MP4 and no partial");
             Console.WriteLine(await Engine.Verify(engine, video, true));
             Check(new FileInfo(video).Length > 1000, "Video decodes from beginning to end");
+            long duration = await Media.Duration(video);
+            Console.WriteLine("Original length " + duration);
+            Check(duration >= 1800 && duration <= 3300, "Capture duration excludes pause");
+            var output = Path.Combine(root, "Edited clip.mp4");
+            await Media.Export(video, output, 300, 1500, System.Threading.CancellationToken.None);
+            Console.WriteLine(await Engine.Verify(engine, output, true));
+            Check(Math.Abs(await Media.Duration(output) - 1200) <= 200, "Trim, export and decode 1200 ms");
+            File.Delete(output);
             File.Delete(video);
             var direct = new Recorder();
-            var take = direct.Run(CaptureTarget.FromWindow(sample.Handle, "Test surface"), root, 15, false, false, true);
+            var take = direct.Run(area, root, 15, false, false, true);
             await Until(() => direct.Started, take);
             await Task.Delay(1400);
             direct.Stop();
             string second = await take;
-            Console.WriteLine(await Engine.Verify(engine, second, true));
+            string info = await Engine.Verify(engine, second, true);
+            Console.WriteLine(info);
+            Check(info.Contains("320x200"), "Area stored at selected size before editing");
             Check(second != video && File.Exists(second), "Stop as first command, second session");
             File.Delete(second);
             Directory.Delete(root);

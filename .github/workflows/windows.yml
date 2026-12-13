@@ -49,12 +49,12 @@ jobs:
           if ($installed -ne (Get-FileHash ".\build\package\NowayShot.exe").Hash) { throw "Installed file mismatch" }
           $remove = Start-Process "$target\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
           if ($remove.ExitCode -ne 0 -or (Test-Path "$target\NowayShot.exe")) { throw "Uninstall failed" }
+      - name: Record test window and decode MP4
+        timeout-minutes: 3
+        run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe
       - name: Save Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: NowayShot-Windows-x64
           path: build/package/
           if-no-files-found: error
-      - name: Record test window and decode MP4
-        timeout-minutes: 3
-        run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe

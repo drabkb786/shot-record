@@ -6,12 +6,12 @@
 #include <vector>
 
 inline std::vector<uint8_t> webcamPreviewBitmap(
-    std::span<const uint8_t> frame, int width, int height, bool nv12) {
+    std::span<const uint8_t> frame, int width, int height, bool nv12, int maxWidth = 320) {
     if (width < 2 || height < 2 || width > 16384 || height > 16384 ||
         (nv12 && (width % 2 || height % 2))) return {};
     const size_t required = static_cast<size_t>(width) * height * (nv12 ? 3 : 8) / 2;
     if (frame.size() < required) return {};
-    const int outWidth = std::min(320, width);
+    const int outWidth = std::min(maxWidth, width);
     const int outHeight = std::clamp(height * outWidth / width, 1, 2560);
     const uint32_t bytes = outWidth * outHeight * 4;
     std::vector<uint8_t> bmp(54 + bytes, 0);

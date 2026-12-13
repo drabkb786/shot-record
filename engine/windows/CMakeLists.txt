@@ -30,6 +30,8 @@ add_executable(wgc-capture
   src/dxgi_duplication_session.h
   src/main.cpp
   src/verify_media.cpp
+  src/edit.cpp
+  src/capture_area.h
   src/mf_encoder.cpp
   src/mf_encoder.h
   src/monitor_utils.cpp
@@ -60,6 +62,7 @@ target_compile_options(wgc-capture PRIVATE /EHsc /W4 /utf-8 /MP3)
 
 target_link_libraries(wgc-capture PRIVATE
   avrt
+  crypt32
   d3d11
   dxgi
   gdi32

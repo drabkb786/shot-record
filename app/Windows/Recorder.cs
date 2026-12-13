@@ -185,7 +185,7 @@ namespace NowayShot
                     lastError = line.Substring(6).Trim();
         }
 
-        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor)
+        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "")
         {
             if (process != null || Partial != null) throw new InvalidOperationException("This session has already been used.");
             Directory.CreateDirectory(folder);
@@ -196,7 +196,7 @@ namespace NowayShot
             Partial = Path.Combine(folder, name + ".partial.mp4");
             string engine = await Task.Run(Engine.Prepare);
             if (stopping) throw new OperationCanceledException();
-            string request = source.Request(fps, mic, sound, cursor);
+            string request = source.Request(fps, mic, sound, cursor, microphone, speaker);
             string args = "\"" + request.Replace("\"", "\\\"") + "\" \"" + Partial + "\"";
             using (var child = Engine.Start(engine, args))
             {

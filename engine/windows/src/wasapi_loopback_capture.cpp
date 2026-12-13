@@ -135,8 +135,31 @@ WasapiLoopbackCapture::~WasapiLoopbackCapture() {
     }
 }
 
-bool WasapiLoopbackCapture::initializeSystemLoopback() {
-    return initialize(WasapiCaptureEndpoint::SystemLoopback, {}, {});
+void WasapiLoopbackCapture::listEndpoints() {
+    Microsoft::WRL::ComPtr<IMMDeviceEnumerator> devices;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)))) return;
+    for (EDataFlow flow : {eCapture, eRender}) {
+        Microsoft::WRL::ComPtr<IMMDeviceCollection> collection;
+        UINT count = 0;
+        if (FAILED(devices->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &collection)) ||
+            FAILED(collection->GetCount(&count))) continue;
+        for (UINT i = 0; i < count; ++i) {
+            Microsoft::WRL::ComPtr<IMMDevice> item;
+            LPWSTR id = nullptr;
+            if (FAILED(collection->Item(i, &item)) || FAILED(item->GetId(&id))) continue;
+            const std::wstring label = getDeviceFriendlyName(item.Get());
+            std::wstring line = (flow == eCapture ? L"mic\t" : L"pc\t") + std::wstring(id) + L"\t" + label;
+            CoTaskMemFree(id);
+            for (auto& ch : line) if (ch == L'\n' || ch == L'\r') ch = L' ';
+            std::string utf8(line.size() * 4, 0);
+            int bytes = WideCharToMultiByte(CP_UTF8, 0, line.c_str(), int(line.size()), utf8.data(), int(utf8.size()), nullptr, nullptr);
+            if (bytes > 0) std::cout << utf8.substr(0, bytes) << std::endl;
+        }
+    }
+}
+
+bool WasapiLoopbackCapture::initializeSystemLoopback(const std::wstring& deviceId) {
+    return initialize(WasapiCaptureEndpoint::SystemLoopback, deviceId, {});
 }
 
 bool WasapiLoopbackCapture::initializeMicrophone(const std::wstring& deviceId, const std::wstring& deviceName) {
@@ -153,40 +176,22 @@ bool WasapiLoopbackCapture::initialize(WasapiCaptureEndpoint endpoint, const std
         return false;
     }
 
-    if (endpoint == WasapiCaptureEndpoint::Microphone && !deviceId.empty() && deviceId != L"default") {
-        hr = deviceEnumerator_->GetDevice(deviceId.c_str(), &device_);
-        if (FAILED(hr)) {
-            std::wcerr << L"WARNING: Could not resolve microphone device id directly"
-                       << std::endl;
-            device_.Reset();
-        }
-    }
-
-    if (endpoint == WasapiCaptureEndpoint::Microphone && !device_ && !deviceName.empty()) {
-        if (!resolveMicrophoneByName(deviceName)) {
-            std::wcerr << L"WARNING: Could not resolve microphone by name; using default capture endpoint"
-                       << std::endl;
-        }
-    }
-
-    if (!device_) {
-
-        const bool wantedAParticularMicrophone =
-            endpoint == WasapiCaptureEndpoint::Microphone && deviceId != L"default" &&
-            (!deviceId.empty() || !deviceName.empty());
-        if (wantedAParticularMicrophone) {
-            std::cerr << "{\"event\":\"warning\",\"code\":\"microphone-defaulted\","
-                         "\"message\":\"The requested microphone could not be resolved; "
-                         "capturing the default input\"}"
-                      << std::endl;
-        }
-
-        const EDataFlow flow =
-            endpoint == WasapiCaptureEndpoint::SystemLoopback ? eRender : eCapture;
-        hr = deviceEnumerator_->GetDefaultAudioEndpoint(flow, eConsole, &device_);
-        if (!succeeded(hr, "GetDefaultAudioEndpoint")) {
+    const EDataFlow flow = endpoint == WasapiCaptureEndpoint::SystemLoopback ? eRender : eCapture;
+    if (!deviceId.empty() && deviceId != L"default") {
+        Microsoft::WRL::ComPtr<IMMEndpoint> selected;
+        EDataFlow actual = eAll;
+        DWORD state = 0;
+        if (FAILED(deviceEnumerator_->GetDevice(deviceId.c_str(), &device_)) ||
+            FAILED(device_->GetState(&state)) || !(state & DEVICE_STATE_ACTIVE) ||
+            FAILED(device_.As(&selected)) || FAILED(selected->GetDataFlow(&actual)) || actual != flow) {
+            std::cerr << "ERROR: Selected audio device is unavailable. Refresh audio devices." << std::endl;
             return false;
         }
+    } else if (!deviceName.empty()) {
+        if (!resolveMicrophoneByName(deviceName)) return false;
+    } else {
+        hr = deviceEnumerator_->GetDefaultAudioEndpoint(flow, eConsole, &device_);
+        if (!succeeded(hr, "GetDefaultAudioEndpoint")) return false;
     }
 
     selectedDeviceName_ = getDeviceFriendlyName(device_.Get());

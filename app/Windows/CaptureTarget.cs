@@ -19,6 +19,17 @@ namespace NowayShot
         private readonly uint pid;
         private readonly string device;
         private readonly Rectangle bounds;
+        public Rectangle Bounds => bounds;
+        public Rectangle Area { get; private set; }
+        public CaptureTarget WithArea(Rectangle area)
+        {
+            if (area.X < 0 || area.Y < 0 || area.Width < 16 || area.Height < 16 ||
+                (area.Width & 1) != 0 || (area.Height & 1) != 0 ||
+                (!IsWindow && (area.X > bounds.Width - area.Width || area.Y > bounds.Height - area.Height)))
+                throw new ArgumentOutOfRangeException(nameof(area), "Select an area inside one display.");
+            return new CaptureTarget(Title, Handle, pid, device, bounds) { Area = area };
+        }
+
         public bool IsWindow => Handle != IntPtr.Zero;
         public override string ToString() => Title;
 
@@ -66,7 +77,7 @@ namespace NowayShot
             return targets;
         }
 
-        public string Request(int fps, bool mic, bool sound, bool cursor)
+        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "")
         {
             if (IsWindow)
             {
@@ -78,7 +89,11 @@ namespace NowayShot
                 throw new InvalidOperationException("Your display layout changed. Refresh the source list.");
             var request = new Dictionary<string, object>
             {
-                ["schemaVersion"] = 2,
+                ["schemaVersion"] = 3,
+                ["isArea"] = !Area.IsEmpty, ["areaX"] = Area.X, ["areaY"] = Area.Y,
+                ["areaWidth"] = Area.Width, ["areaHeight"] = Area.Height,
+                ["microphoneDeviceId"] = mic ? microphone : "",
+                ["speakerDeviceId"] = sound ? speaker : "",
                 ["sourceType"] = IsWindow ? "window" : "display",
                 ["windowHandle"] = Handle.ToInt64().ToString(CultureInfo.InvariantCulture),
                 ["ownerPid"] = pid,

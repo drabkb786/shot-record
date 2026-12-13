@@ -12,6 +12,7 @@
 #include "webcam_capture.h"
 #include "webcam_preview.h"
 #include "capture_session.h"
+#include "capture_area.h"
 
 #include <winrt/Windows.Foundation.h>
 
@@ -546,6 +547,7 @@ void readCaptureCommands(CaptureControl& control, const std::function<void(bool)
 
 }
 
+int editVideo(int argc, wchar_t* argv[]);
 int verifyMedia(const wchar_t* path, bool full);
 
 int wmain(int argc, wchar_t* argv[]) {
@@ -563,10 +565,19 @@ int wmain(int argc, wchar_t* argv[]) {
 
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
 
+    if (argc == 2 && wcscmp(argv[1], L"--devices") == 0) {
+        WasapiLoopbackCapture::listEndpoints();
+        return 0;
+    }
+    if ((argc == 3 && wcscmp(argv[1], L"--duration") == 0) ||
+        (argc == 6 && wcscmp(argv[1], L"--trim") == 0)) return editVideo(argc, argv);
     if (argc != 3) return 1;
     if (wcscmp(argv[1], L"--verify") == 0 || wcscmp(argv[1], L"--decode") == 0) {
         return verifyMedia(argv[2], wcscmp(argv[1], L"--decode") == 0);
     }
+    const auto request = wideToUtf8(argv[1]);
+    CaptureArea area{findBool(request, "isArea", false), findInt(request, "areaX", 0),
+        findInt(request, "areaY", 0), findInt(request, "areaWidth", 0), findInt(request, "areaHeight", 0)};
     CaptureConfig config;
     config.outputPath = wideToUtf8(argv[2]);
     if (!parseConfig(wideToUtf8(argv[1]), config)) {
@@ -635,6 +646,14 @@ int wmain(int argc, wchar_t* argv[]) {
         return 1;
     }
 
+    if (!area.fits(session.captureWidth(), session.captureHeight()) ||
+        (area.enabled && config.hasDisplayBounds &&
+            (config.bounds.width != session.captureWidth() || config.bounds.height != session.captureHeight()))) {
+        std::cerr << "ERROR: The area no longer matches your screen. Select it again." << std::endl;
+        return 1;
+    }
+    if (config.outputPath == "--preview") return area.preview(session);
+
     const std::string captureAdapterName = reportCaptureAdapters(session.device(), capturedMonitor);
     if (!captureAdapterName.empty() &&
         ("\n" + config.softwareEncoderAdapters + "\n").find("\n" + captureAdapterName + "\n") !=
@@ -644,8 +663,8 @@ int wmain(int argc, wchar_t* argv[]) {
         config.preferSoftwareEncoder = true;
     }
 
-    const int captureWidth = (std::max(2, session.captureWidth()) / 2) * 2;
-    const int captureHeight = (std::max(2, session.captureHeight()) / 2) * 2;
+    const int captureWidth = area.enabled ? area.width : (std::max(2, session.captureWidth()) / 2) * 2;
+    const int captureHeight = area.enabled ? area.height : (std::max(2, session.captureHeight()) / 2) * 2;
     const FrameSize encodeSize = fitH264FrameSize(captureWidth, captureHeight, config.fps);
     const int width = encodeSize.width;
     const int height = encodeSize.height;
@@ -717,7 +736,7 @@ int wmain(int argc, wchar_t* argv[]) {
     AudioInputFormat systemAudioFormat{};
     AudioInputFormat microphoneAudioFormat{};
     if (config.captureSystemAudio) {
-        if (!loopbackCapture.initializeSystemLoopback()) {
+        if (!loopbackCapture.initializeSystemLoopback(utf8ToWide(findString(request, "speakerDeviceId")))) {
             std::cerr << "ERROR: Failed to initialize WASAPI loopback capture" << std::endl;
             return 1;
         }
@@ -849,7 +868,7 @@ int wmain(int argc, wchar_t* argv[]) {
         }
     }
 
-    const bool legacyFrameCallback = useLegacyFrameCallback() && !session.usingDxgi();
+    const bool legacyFrameCallback = !area.enabled && useLegacyFrameCallback() && !session.usingDxgi();
     CaptureControl control;
     std::atomic<bool> firstFrameWritten = false;
     std::atomic<bool> encodeFailed = false;
@@ -959,34 +978,13 @@ int wmain(int argc, wchar_t* argv[]) {
                     const bool gotFrame = session.tryGetNextFrame(&wgcTexture, &wgcTimestampHns);
                     pictureChanged = gotFrame;
                     if (gotFrame) {
-                        if (!latestFrameTexture) {
-                            D3D11_TEXTURE2D_DESC desc{};
-                            wgcTexture->GetDesc(&desc);
-                            desc.BindFlags = 0;
-                            desc.CPUAccessFlags = 0;
-                            desc.MiscFlags = 0;
-                            if (FAILED(session.device()->CreateTexture2D(&desc, nullptr, &latestFrameTexture))) {
-                                encodeFailed = true;
-                                control.requestStop();
-                                break;
-                            }
-                        }
-
-                        D3D11_TEXTURE2D_DESC frameDesc{};
-                        D3D11_TEXTURE2D_DESC latestDesc{};
-                        wgcTexture->GetDesc(&frameDesc);
-                        latestFrameTexture->GetDesc(&latestDesc);
-                        if (frameDesc.Width != latestDesc.Width || frameDesc.Height != latestDesc.Height) {
-                            std::cerr << "ERROR: Capture size changed mid-recording (" << latestDesc.Width
-                                      << "x" << latestDesc.Height << " -> " << frameDesc.Width << "x"
-                                      << frameDesc.Height << "); ending the take" << std::endl;
-                            encodeFailed = true;
+                        const bool copied = area.copy(session, wgcTexture, latestFrameTexture, false);
+                        session.releaseFrame();
+                        if (!copied) {
+                            std::cerr << "ERROR: Capture size changed or frame could not be copied." << std::endl;
                             control.requestStop();
                             break;
                         }
-
-                        session.context()->CopyResource(latestFrameTexture.Get(), wgcTexture);
-                        session.releaseFrame();
                         uniqueFrames += 1;
                         firstFrameWritten = true;
                     } else if (!latestFrameTexture) {
