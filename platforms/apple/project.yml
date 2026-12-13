@@ -49,6 +49,11 @@ targets:
         CFBundleShortVersionString: "0.4.0"
         CFBundleVersion: "4"
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     entitlements:
       path: generated/Mobile.entitlements
       properties:

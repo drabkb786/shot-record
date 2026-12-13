@@ -44,6 +44,8 @@ jobs:
           persist-credentials: false
       - name: Build and verify Android preview
         run: bash platforms/android/build.sh
+      - name: Verify recording and playback data on a clean Android 13 emulator
+        run: bash platforms/android/test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: NowayShot-Android

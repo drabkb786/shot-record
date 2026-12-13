@@ -17,3 +17,18 @@ else
     ditto -c -k --keepParent "$path" "dist/NowayShot-iOS-unsigned.zip"
     zip -qr "dist/NowayShot-Xcode.zip" ios broadcast mac generated NowayShot.xcodeproj project.yml build.sh
 fi
+if [ "$1" = mac ]; then
+    open -n "$path"
+    sleep 4
+    pgrep -f 'Noway Shot.app/Contents/MacOS/Noway Shot' | head -1 | grep .
+else
+    xcodebuild -quiet -project NowayShot.xcodeproj -scheme NowayMobile -configuration Release -derivedDataPath build -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build
+    device=$(xcrun simctl list -j devices available | python3 -c 'import json,sys; print(next(d["udid"] for models in json.load(sys.stdin)["devices"].values() for d in models if "iPhone" in d["name"]))')
+    xcrun simctl boot "$device"
+    xcrun simctl bootstatus "$device" -b
+    xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/NowayMobile.app
+    xcrun simctl launch "$device" my.noway.shot
+    sleep 5
+    xcrun simctl io "$device" screenshot dist/iPhone.png
+    xcrun simctl shutdown "$device"
+fi
