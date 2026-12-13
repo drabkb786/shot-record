@@ -59,6 +59,52 @@ static class Program
         File.Delete(recovered);
     }
 
+    private static async Task TestEffects(string folder)
+    {
+        string tool = Path.GetFullPath(@"build\native\Release\tone_test.exe");
+        string source = Path.Combine(folder, "Tone.mp4");
+        string rendered = Path.Combine(folder, "Tone edited.mp4");
+        using (var child = Process.Start(new ProcessStartInfo(tool, "--make " + Media.Quote(source)) { UseShellExecute = false }))
+        {
+            await Task.Run(() => child.WaitForExit());
+            Check(child.ExitCode == 0, "Synthetic video with 440 Hz audio");
+        }
+        var token = System.Threading.CancellationToken.None;
+        var style = new Effects { Halo = true, Follow = true };
+        style.Cues.Add(new Cue { Kind=2, Start=0, End=2000, X=0, Y=0, W=5000, H=5000 });
+        style.Cues.Add(new Cue { Kind=3, Start=0, End=2000, Text="Noway" });
+        style.Points.Add(new PointerSample { T=500, X=7500, Y=2500, Click=true });
+        await Media.Frames(source, 500, 500, (ms, bytes) =>
+        {
+            using (var input = new MemoryStream(bytes))
+            using (var picture = new Bitmap(input))
+            {
+                int low=0, high=0, yellow=0;
+                for (int x=20;x<140;x++)
+                {
+                    low+=Math.Abs(picture.GetPixel(x,60).R-picture.GetPixel(x+1,60).R);
+                    high+=Math.Abs(picture.GetPixel(x,150).R-picture.GetPixel(x+1,150).R);
+                }
+                for (int x=225;x<255;x++)
+                    for (int y=45;y<75;y++)
+                    {
+                        Color c=picture.GetPixel(x,y);
+                        if (c.R>c.B+40 && c.G>c.B+40) yellow++;
+                    }
+                Check(high>1000 && low<high/2, "Blur reduces contrast inside the selected region");
+                Check(yellow>100, "Cursor halo present");
+            }
+        },token,style);
+        await Media.Export(source,rendered,300,1500,token,null,style);
+        using (var child = Process.Start(new ProcessStartInfo(tool, "--check " + Media.Quote(rendered)) { UseShellExecute = false }))
+        {
+            await Task.Run(() => child.WaitForExit());
+            Check(child.ExitCode == 0, "Effects export retains audible AAC samples");
+        }
+        File.Delete(source);
+        File.Delete(rendered);
+    }
+
     private static async Task Test(Form sample)
     {
         const ulong mib = 1024 * 1024;
@@ -177,6 +223,7 @@ static class Program
             }
             finally { desktop.Stop(); }
             await TestInterruption(target, engine, root);
+            await TestEffects(root);
             Directory.Delete(root);
         }
         finally { recorder.Stop(); }
