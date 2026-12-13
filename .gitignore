@@ -1,3 +1,8 @@
 /.research/
 __pycache__/
 *.pyc
+
+/build/
+/app/**/obj/
+/app/**/bin/
+/.vs/

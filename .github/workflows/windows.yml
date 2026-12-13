@@ -1,0 +1,27 @@
+name: Noway Shot Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "engine/**"
+      - "tools/windows/**"
+      - ".github/workflows/windows.yml"
+      - "NOTICE.txt"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure capture engine
+        run: cmake -S engine/windows -B build/native -A x64
+      - name: Build capture engine
+        run: cmake --build build/native --config Release --parallel 4
+      - name: Test capture engine
+        run: ctest --test-dir build/native -C Release --output-on-failure
