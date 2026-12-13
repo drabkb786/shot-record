@@ -18,12 +18,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build X11 package
+      - name: Check out previous 0.4.0 Linux sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: f1692c27d996b51fe08d89759075352f0e60b43e
+          path: build/previous
+      - name: Upgrade the X11 package from 0.4.0
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-tk ffmpeg xvfb xauth
+          sudo apt-get install -y -qq python3-tk ffmpeg xvfb xauth xdg-utils
+          (cd build/previous && bash platforms/linux/package.sh)
+          sudo dpkg -i build/previous/build/exports/NowayShot-Linux.deb
+          test "$(dpkg-query -W -f='${Version}' noway-shot)" = 0.4.0
+          mkdir -p "$HOME/Videos/Noway Shot"
+          clip="$HOME/Videos/Noway Shot/Upgrade.mp4"
+          ffmpeg -v error -n -f lavfi -i color=c=red:s=160x120:d=1 "$clip"
+          sha256sum "$clip" > "$RUNNER_TEMP/previous.sha256"
           bash platforms/linux/package.sh
           sudo dpkg -i build/exports/NowayShot-Linux.deb
+          test "$(dpkg-query -W -f='${Version}' noway-shot)" = 0.5.0
+          tail -n +2 /usr/bin/noway-shot | cmp - platforms/linux/noway.py
+          sha256sum --check "$RUNNER_TEMP/previous.sha256"
       - name: Record a virtual desktop region and decode
         run: |
           timeout 35 xvfb-run -a /usr/bin/python3 platforms/linux/test.py "$RUNNER_TEMP/videos"
@@ -33,6 +49,11 @@ jobs:
           ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$clip" | grep '320,240'
       - name: Recover a killed encoder and truncated audio and video packets
         run: timeout 60 python3 tests/linux/recovery.py
+      - name: Check video retention on package removal
+        run: |
+          sudo dpkg --remove noway-shot
+          test ! -e /usr/bin/noway-shot
+          sha256sum --check "$RUNNER_TEMP/previous.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: NowayShot-Linux
