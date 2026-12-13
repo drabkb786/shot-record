@@ -46,15 +46,30 @@ jobs:
         run: ./tools/windows/Package.ps1
       - name: Test Windows launch
         run: |
+          $started = Get-Date
           $app = Start-Process .\build\package\NowayShot.exe -PassThru
           try {
-            if (!$app.WaitForInputIdle(20000)) { throw "Startup timed out" }
-            Start-Sleep 2
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw "Startup exited with code $($app.ExitCode)" }
+              if ($app.MainWindowHandle.ToInt64() -and $app.MainWindowTitle -eq "Noway Shot" -and $app.Responding) { break }
+              if ($clock.Elapsed.TotalSeconds -ge 35) { throw "No responsive Noway Shot window. Title $($app.MainWindowTitle)" }
+            } while ($true)
+            Start-Sleep -Seconds 2
             $app.Refresh()
-            if ($app.HasExited -or !$app.MainWindowHandle.ToInt64()) { throw "No app window" }
-            Write-Host $app.MainWindowTitle
+            if ($app.HasExited -or !$app.MainWindowHandle.ToInt64() -or !$app.Responding) { throw "Application did not stay open" }
+            Write-Host "PASS Responsive window $($app.MainWindowTitle)"
+          } catch {
+            Get-WinEvent -FilterHashtable @{LogName="Application"; StartTime=$started} -ErrorAction SilentlyContinue |
+              Where-Object Message -Match "NowayShot" | Select-Object -First 2 -ExpandProperty Message | Write-Host
+            throw
           } finally {
-            if (!$app.HasExited) { $app.CloseMainWindow() | Out-Null }
+            if (!$app.HasExited) {
+              $app.CloseMainWindow() | Out-Null
+              if (!$app.WaitForExit(10000)) { $app.Kill(); throw "App failed to close" }
+            }
           }
       - name: Check out previous 0.5.0 installer sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

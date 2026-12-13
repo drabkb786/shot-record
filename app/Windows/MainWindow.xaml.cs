@@ -154,7 +154,7 @@ namespace NowayShot
             Settings.Opacity = active ? .66 : 1;
             Record.IsEnabled = !saving && (active || CurrentTarget != null);
             LibraryButtons.IsEnabled = Recent.IsEnabled = ChooseButton.IsEnabled = !active;
-            PreviewButton.IsEnabled = !active && CurrentTarget != null;
+            SetupButton.IsEnabled = PreviewButton.IsEnabled = !active && CurrentTarget != null;
             RecordText.Text = saving ? "Saving video…" : active ? "Stop recording" : "Start recording";
             RecordMark.CornerRadius = new CornerRadius(active ? 2 : 7);
             Pause.Visibility = active ? Visibility.Visible : Visibility.Collapsed;

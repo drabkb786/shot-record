@@ -27,7 +27,7 @@ namespace NowayShot
             AreaButton.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
             AreaButton.IsEnabled = Targets.SelectedItem != null;
             var target = CurrentTarget;
-            Record.IsEnabled = PreviewButton.IsEnabled = target != null;
+            SetupButton.IsEnabled = Record.IsEnabled = PreviewButton.IsEnabled = target != null;
             AreaButton.Content = target == null ? "Select area" : "Change area";
             SourceLabel.Text = target == null ? (area ? "Select an area on the chosen display" : "Choose a source")
                 : area ? $"Area   ·   {target.Area.Width} × {target.Area.Height} px   ·   {target.Title.Split('·')[0].Trim()}"
