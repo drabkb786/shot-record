@@ -547,6 +547,7 @@ void readCaptureCommands(CaptureControl& control, const std::function<void(bool)
 
 }
 
+int applyEffects(const wchar_t* input,const wchar_t* output,const wchar_t* path);
 int editVideo(int argc, wchar_t* argv[]);
 int remuxRecording(const wchar_t* input, const wchar_t* output);
 int verifyMedia(const wchar_t* path, bool full);
@@ -573,6 +574,7 @@ int wmain(int argc, wchar_t* argv[]) {
     if ((argc == 3 && wcscmp(argv[1], L"--duration") == 0) ||
         (argc == 5 && wcscmp(argv[1], L"--frames") == 0) ||
         (argc == 6 && wcscmp(argv[1], L"--trim") == 0)) return editVideo(argc, argv);
+    if (argc == 5 && wcscmp(argv[1], L"--effects") == 0) return applyEffects(argv[2], argv[3], argv[4]);
     if (argc == 4 && wcscmp(argv[1], L"--remux") == 0) return remuxRecording(argv[2], argv[3]);
     if (argc != 3) return 1;
     if (wcscmp(argv[1], L"--verify") == 0 || wcscmp(argv[1], L"--decode") == 0) {
@@ -694,13 +696,8 @@ int wmain(int argc, wchar_t* argv[]) {
                 config.webcamFps > 0 ? config.webcamFps : config.fps,
                 writeSeparateWebcam)) {
 
-            std::cerr << "WARNING: Failed to initialize native webcam capture; continuing without webcam"
-                      << std::endl;
-            std::cout << "{\"event\":\"warning\",\"code\":\"webcam-unavailable\",\"message\":"
-                         "\"Failed to initialize native webcam capture\"}"
-                      << std::endl;
-            config.webcamEnabled = false;
-            writeSeparateWebcam = false;
+            std::cerr << "ERROR: Camera is unavailable. Check permissions or turn off Webcam." << std::endl;
+            return 1;
         } else {
             std::cout << "{\"event\":\"webcam-format\",\"schemaVersion\":2,\"width\":" << webcamCapture.width()
                       << ",\"height\":" << webcamCapture.height()
@@ -801,6 +798,7 @@ int wmain(int argc, wchar_t* argv[]) {
     }
 
     MFEncoderOptions encoderOptions{};
+    encoderOptions.cameraCorner = findInt(request, "cameraCorner", 0);
     encoderOptions.preferSoftwareEncoder = config.preferSoftwareEncoder;
     encoderOptions.injectDefaultSinkWriterFailureOnce = injectDefaultSinkWriterFailureOnce;
     encoderOptions.skipAacRateSnap = readEnvInt("OPENSCREEN_WGC_DISABLE_AAC_RATE_SNAP", 0) == 1;

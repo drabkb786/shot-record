@@ -443,12 +443,12 @@ bool buildAacOutputType(
     return true;
 }
 
-void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameView& webcamFrame) {
+void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameView& webcamFrame, int corner) {
     if (!webcamFrame.data || webcamFrame.width <= 0 || webcamFrame.height <= 0 || width <= 0 || height <= 0) {
         return;
     }
 
-    const int margin = std::max(16, std::min(width, height) / 60);
+    const int margin = std::min(std::min(width,height) / 8, std::max(8, std::min(width, height) / 50));
     const int maxOverlayWidth = std::max(2, width / 4);
     int overlayWidth = maxOverlayWidth;
     int overlayHeight = static_cast<int>(
@@ -462,8 +462,8 @@ void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameVi
 
     overlayWidth = std::max(2, std::min(overlayWidth, width - margin * 2));
     overlayHeight = std::max(2, std::min(overlayHeight, height - margin * 2));
-    const int originX = std::max(0, width - overlayWidth - margin);
-    const int originY = std::max(0, height - overlayHeight - margin);
+    const int originX = (corner & 1) ? margin : std::max(0, width - overlayWidth - margin);
+    const int originY = (corner & 2) ? margin : std::max(0, height - overlayHeight - margin);
 
     for (int y = 0; y < overlayHeight; y += 1) {
         const int sourceY = static_cast<int>((static_cast<int64_t>(y) * webcamFrame.height) / overlayHeight);
@@ -674,6 +674,7 @@ bool MFEncoder::initialize(
     ID3D11DeviceContext* context,
     const AudioInputFormat* audioFormat,
     MFEncoderOptions options) {
+    cameraCorner_ = options.cameraCorner;
     width_ = (std::max(2, width) / 2) * 2;
     height_ = (std::max(2, height) / 2) * 2;
     const bool scaled = options.sourceWidth > 0 && options.sourceHeight > 0 &&
@@ -1065,7 +1066,7 @@ bool MFEncoder::copyFrameToBuffer(
         for (int y = 0; y < height_; y += 1) {
             std::memcpy(bgraScratch_.data() + rowBytes * y, source + mapped.RowPitch * y, rowBytes);
         }
-        compositeWebcam(bgraScratch_.data(), width_, height_, *webcamFrame);
+        compositeWebcam(bgraScratch_.data(), width_, height_, *webcamFrame, cameraCorner_);
         convertBgraToNv12Bt709(bgraScratch_.data(), static_cast<int>(rowBytes), width_, height_, destination);
     } else {
         convertBgraToNv12Bt709(source, static_cast<int>(mapped.RowPitch), width_, height_, destination);

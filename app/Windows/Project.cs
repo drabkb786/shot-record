@@ -15,8 +15,11 @@ namespace NowayShot
         [DataMember(Name = "video", IsRequired = true)] private string video;
         [DataMember(Name = "startMs", IsRequired = true)] public long Start { get; set; }
         [DataMember(Name = "endMs", IsRequired = true)] public long End { get; set; }
+        [DataMember(Name = "effects", EmitDefaultValue = false)] public Effects Style = new Effects();
         public string FileName { get; private set; }
         public string Source => Path.Combine(Path.GetDirectoryName(FileName), video);
+
+        private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(ShotProject), new DataContractJsonSerializerSettings { MaxItemsInObjectGraph = 6000000 });
 
         public static ShotProject New(string media)
         {
@@ -35,16 +38,18 @@ namespace NowayShot
                 if (!File.Exists(project.FileName)) return project;
                 file = project.FileName;
             }
-            if (!file.EndsWith(".nowayshot", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > 65536)
+            if (!file.EndsWith(".nowayshot", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > 67108864)
                 throw new InvalidDataException("Choose a Noway Shot project or MP4 file.");
             ShotProject loaded;
             using (var input = File.OpenRead(file))
-                loaded = (ShotProject)new DataContractJsonSerializer(typeof(ShotProject)).ReadObject(input);
+                loaded = (ShotProject)Serializer().ReadObject(input);
             if (loaded == null || loaded.version != 1 || string.IsNullOrWhiteSpace(loaded.video) ||
                 loaded.video.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !IsMp4(loaded.video) ||
                 !string.Equals(Path.GetFileNameWithoutExtension(loaded.video), Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase) ||
                 loaded.Start < 0 || loaded.End < 0 || (loaded.End != 0 && loaded.End <= loaded.Start))
                 throw new InvalidDataException("This project is invalid or from a newer version.");
+            if (loaded.Style == null) loaded.Style = new Effects();
+            loaded.Style.Check();
             loaded.FileName = file;
             if (!File.Exists(loaded.Source)) throw new FileNotFoundException("Put the original MP4 beside this project.", loaded.Source);
             return loaded;
@@ -53,12 +58,13 @@ namespace NowayShot
         public void Save()
         {
             if (Start < 0 || End < 0 || (End != 0 && End <= Start)) throw new ArgumentException("Invalid trim range.");
+            Style.Check();
             string staging = FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 using (var output = File.Open(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    new DataContractJsonSerializer(typeof(ShotProject)).WriteObject(output, this);
+                    Serializer().WriteObject(output, this);
                     output.Flush(true);
                 }
                 if (File.Exists(FileName)) File.Replace(staging, FileName, null);

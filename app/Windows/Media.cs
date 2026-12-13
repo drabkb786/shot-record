@@ -103,11 +103,23 @@ namespace NowayShot
             }
         }
 
-        internal static async Task Frames(string video, long from, long end, Action<long, byte[]> receive, CancellationToken token)
+        internal static async Task Frames(string video, long from, long end, Action<long, byte[]> receive, CancellationToken token, Effects effects = null)
+        {
+            string path = effects?.Active == true ? effects.Write(from, end) : null;
+            try
+            {
+                string command = path == null ? "--frames " + Quote(video) + $" {from} {end}" :
+                    "--effects " + Quote(video) + " --watch " + Quote(path);
+                await StreamFrames(command, receive, token);
+            }
+            finally { if (path != null) File.Delete(path); }
+        }
+
+        private static async Task StreamFrames(string command, Action<long, byte[]> receive, CancellationToken token)
         {
             string engine = await Task.Run(Engine.Prepare, token);
             token.ThrowIfCancellationRequested();
-            using (var child = Engine.Start(engine, "--frames " + Quote(video) + $" {from} {end}"))
+            using (var child = Engine.Start(engine, command))
             using (token.Register(() => Terminate(child)))
             {
                 var errors = child.StandardError.ReadToEndAsync();
@@ -146,7 +158,7 @@ namespace NowayShot
         }
 
         public static async Task Export(string source, string destination, long from, long until,
-            CancellationToken token, IProgress<int> progress = null)
+            CancellationToken token, IProgress<int> progress = null, Effects effects = null)
         {
             if (from < 0 || until <= from) throw new ArgumentException("Choose a valid time range.");
             if (File.Exists(destination)) throw new IOException("Choose a new output name to keep existing files intact.");
@@ -156,7 +168,13 @@ namespace NowayShot
             using (File.Open(temp, FileMode.CreateNew, FileAccess.Write)) { }
             try
             {
-                await Command("--trim " + Quote(source) + " " + Quote(temp) + $" {from} {until}", token, progress);
+                if (effects?.Active == true)
+                {
+                    string plan = effects.Write(from, until);
+                    try { await Command("--effects " + Quote(source) + " " + Quote(temp) + " " + Quote(plan), token, progress); }
+                    finally { File.Delete(plan); }
+                }
+                else await Command("--trim " + Quote(source) + " " + Quote(temp) + $" {from} {until}", token, progress);
                 token.ThrowIfCancellationRequested();
                 await Engine.Verify(await Task.Run(Engine.Prepare), temp);
                 long duration = await Duration(temp);

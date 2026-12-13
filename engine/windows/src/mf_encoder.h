@@ -44,6 +44,7 @@ struct AudioInputFormat {
 };
 
 struct MFEncoderOptions {
+    int cameraCorner = 0;
     bool preferSoftwareEncoder = false;
     bool injectDefaultSinkWriterFailureOnce = false;
 
@@ -200,6 +201,7 @@ private:
     Microsoft::WRL::ComPtr<IMFMediaBuffer> lastVideoBuffer_;
 
     Microsoft::WRL::ComPtr<IMFSample> pendingVideoSample_;
+    int cameraCorner_ = 0;
     int width_ = 0;
     int height_ = 0;
     int sourceWidth_ = 0;

@@ -127,6 +127,23 @@ static class Program
             Check(new FileInfo(repaired).Length == originalSize && new FileInfo(partial).Length == originalSize + 12,
                 "Recovery drops an incomplete fragment and preserves the source");
             Console.WriteLine(await Engine.Verify(engine, repaired, true));
+            var style = project.Style;
+            style.Cues.Add(new Cue { Kind=1, Start=300, End=1400, Level=160, X=5000, Y=5000 });
+            style.Cues.Add(new Cue { Kind=2, Start=300, End=1500, X=500, Y=100, W=4000, H=2400 });
+            style.Cues.Add(new Cue { Kind=3, Start=300, End=1500, Text="Noway Shot" });
+            style.Halo = style.Follow = true;
+            style.Points.Add(new PointerSample { T=400, X=4500, Y=3500, Click=true });
+            project.Save();
+            Check(ShotProject.Open(video).Style.Cues.Count == 3, "Project retains timed effects");
+            bool rendered = false;
+            await Media.Frames(video, 500, 500, (ms, bytes) => rendered = bytes.Length > 1000, System.Threading.CancellationToken.None, style);
+            Check(rendered, "Effects preview");
+            string exported = "";
+            Check(await Batch.Export(new[] { project.FileName }, root, System.Threading.CancellationToken.None,
+                (n, log) => { exported=log; Console.WriteLine(log); }) == 1, "Batch effect render " + exported);
+            var edited = Path.Combine(root, Path.GetFileNameWithoutExtension(video) + " - edited.mp4");
+            Console.WriteLine(await Engine.Verify(engine, edited, true));
+            File.Delete(edited);
             File.Delete(project.FileName);
             File.Delete(partial);
             File.Delete(repaired);

@@ -31,6 +31,7 @@ add_executable(wgc-capture
   src/main.cpp
   src/verify_media.cpp
   src/edit.cpp
+  src/effects.cpp
   src/remux.cpp
   src/capture_area.h
   src/mf_encoder.cpp
@@ -67,6 +68,7 @@ target_link_libraries(wgc-capture PRIVATE
   d3d11
   dxgi
   gdi32
+  gdiplus
   mf
   mfplat
   mfreadwrite
