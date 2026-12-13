@@ -548,6 +548,7 @@ void readCaptureCommands(CaptureControl& control, const std::function<void(bool)
 }
 
 int editVideo(int argc, wchar_t* argv[]);
+int remuxRecording(const wchar_t* input, const wchar_t* output);
 int verifyMedia(const wchar_t* path, bool full);
 
 int wmain(int argc, wchar_t* argv[]) {
@@ -571,6 +572,7 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if ((argc == 3 && wcscmp(argv[1], L"--duration") == 0) ||
         (argc == 6 && wcscmp(argv[1], L"--trim") == 0)) return editVideo(argc, argv);
+    if (argc == 4 && wcscmp(argv[1], L"--remux") == 0) return remuxRecording(argv[2], argv[3]);
     if (argc != 3) return 1;
     if (wcscmp(argv[1], L"--verify") == 0 || wcscmp(argv[1], L"--decode") == 0) {
         return verifyMedia(argv[2], wcscmp(argv[1], L"--decode") == 0);

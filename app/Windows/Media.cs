@@ -103,6 +103,9 @@ namespace NowayShot
             }
         }
 
+        internal static Task Remux(string source, string destination, CancellationToken token) =>
+            Command("--remux " + Quote(source) + " " + Quote(destination), token);
+
         public static async Task<long> Duration(string file)
         {
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))

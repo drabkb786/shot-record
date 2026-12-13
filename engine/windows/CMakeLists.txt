@@ -31,6 +31,7 @@ add_executable(wgc-capture
   src/main.cpp
   src/verify_media.cpp
   src/edit.cpp
+  src/remux.cpp
   src/capture_area.h
   src/mf_encoder.cpp
   src/mf_encoder.h

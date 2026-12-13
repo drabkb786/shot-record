@@ -142,7 +142,21 @@ namespace NowayShot
                     }
                 }, token);
                 await Engine.Verify(await Task.Run(Engine.Prepare, token), temp);
-                await Media.Duration(temp);
+                try { await Media.Duration(temp); }
+                catch (IOException)
+                {
+                    var rebuilt = temp + ".rebuilt.mp4";
+                    try
+                    {
+                        await Media.Remux(temp, rebuilt, token);
+                        await Engine.Verify(await Task.Run(Engine.Prepare, token), rebuilt);
+                        await Media.Duration(rebuilt);
+                        token.ThrowIfCancellationRequested();
+                        File.Move(rebuilt, final);
+                        return final;
+                    }
+                    finally { if (File.Exists(rebuilt)) File.Delete(rebuilt); }
+                }
                 token.ThrowIfCancellationRequested();
                 File.Move(temp, final);
                 return final;

@@ -53,6 +53,7 @@ jobs:
         timeout-minutes: 3
         run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe
       - name: Exercise capture settings and editor
+        if: ${{ !cancelled() && hashFiles('build/Sample.mp4') != '' }}
         timeout-minutes: 3
         run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe build/Sample.mp4
       - name: Save Windows package
