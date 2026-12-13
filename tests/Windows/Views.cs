@@ -19,7 +19,7 @@ internal static class Views
     private static void Snapshot(Window window, string name)
     {
         window.UpdateLayout();
-        var root = (FrameworkElement)window.Content;
+        var root = (FrameworkElement)VisualTreeHelper.GetChild(window, 0);
         var image = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         image.Render(root);
         var encoder = new PngBitmapEncoder();
@@ -63,8 +63,18 @@ internal static class Views
                 var reopened = ShotProject.Open(video);
                 Require(reopened.Start == 300 && reopened.End == 1500, "Trim buttons and project save");
                 editor.Timeline.Value = 750;
-                await Task.Delay(700);
-                Console.WriteLine("Playback ready=" + editor.Playback.IsEnabled + " " + editor.PlayerStatus.Text);
+                await Task.Delay(2400);
+                Console.WriteLine("System player ready=" + (editor.Playback.IsEnabled && !editor.MutedHint.IsVisible));
+                editor.UseFrames();
+                timeout.Restart();
+                while (editor.Frame.Source == null && timeout.Elapsed.TotalSeconds < 9) await Task.Delay(100);
+                Require(editor.Playback.IsEnabled && editor.Frame.Source != null, "Silent preview available " + editor.PlayerStatus.ToolTip);
+                Click(editor.Playback);
+                timeout.Restart();
+                while (editor.Timeline.Value < 1000 && timeout.Elapsed.TotalSeconds < 7) await Task.Delay(100);
+                Require(editor.Timeline.Value >= 1000, "Silent player follows selected range");
+                if (editor.Playback.Content.ToString() == "Pause") Click(editor.Playback);
+                await Task.Delay(300);
                 Snapshot(editor, "NowayShot-Editor.png");
                 var export = Path.Combine(Path.GetDirectoryName(video), Guid.NewGuid().ToString("N") + ".mp4");
                 Require(await editor.ExportTo(export), "Editor export " + editor.Note.Text);

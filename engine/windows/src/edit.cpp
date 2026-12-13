@@ -1,4 +1,9 @@
+#include <Windows.h>
+#include <wincrypt.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Graphics.Imaging.h>
+#include <thread>
+#include <vector>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -25,6 +30,33 @@ int editVideo(int argc, wchar_t* argv[]) {
         if (millis < 1) return 20;
         if (argc == 3) {
             std::cout << millis << std::endl;
+            return 0;
+        }
+        if (argc == 5) {
+            const auto start = std::clamp<int64_t>(std::stoll(argv[3]), 0, millis - 1);
+            const auto stop = std::clamp<int64_t>(std::stoll(argv[4]), start, millis);
+            MediaComposition timeline;
+            timeline.Clips().Append(clip);
+            const auto origin = steady_clock::now();
+            auto at = start;
+            do {
+                auto thumbnail = timeline.GetThumbnailAsync(milliseconds(at), 720, 0, VideoFramePrecision::NearestFrame).get();
+                if (!thumbnail.Size() || thumbnail.Size() > 12000000) return 26;
+                const auto size = static_cast<uint32_t>(thumbnail.Size());
+                Streams::DataReader reader(thumbnail.GetInputStreamAt(0));
+                if (reader.LoadAsync(size).get() != size) return 27;
+                std::vector<BYTE> bytes(size);
+                reader.ReadBytes(bytes);
+                constexpr DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
+                DWORD len = 0;
+                if (!CryptBinaryToStringA(bytes.data(), size, flags, nullptr, &len)) return 28;
+                std::string data(len, '\0');
+                if (!CryptBinaryToStringA(bytes.data(), size, flags, data.data(), &len)) return 29;
+                std::cout << at << " " << data.c_str() << std::endl;
+                if (!std::cout || start == stop) break;
+                std::this_thread::sleep_until(origin + milliseconds(at - start + 125));
+                at = start + duration_cast<milliseconds>(steady_clock::now() - origin).count();
+            } while (at < stop);
             return 0;
         }
         auto start = std::stoll(argv[4]);

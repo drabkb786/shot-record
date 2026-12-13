@@ -15,7 +15,7 @@ static HRESULT repackage(const wchar_t* input, const wchar_t* output) {
     ComPtr<IMFSinkWriter> writer;
     HRESULT hr = MFCreateSourceReaderFromURL(input, nullptr, &reader);
     if (FAILED(hr)) return hr;
-    hr = reader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE);
+    hr = reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
     if (FAILED(hr)) return hr;
     hr = MFCreateSinkWriterFromURL(output, nullptr, nullptr, &writer);
     if (FAILED(hr)) return hr;
@@ -47,7 +47,7 @@ static HRESULT repackage(const wchar_t* input, const wchar_t* output) {
         DWORD source = 0, flags = 0;
         LONGLONG time = 0;
         ComPtr<IMFSample> sample;
-        hr = reader->ReadSample(MF_SOURCE_READER_ANY_STREAM, 0, &source, &flags, &time, &sample);
+        hr = reader->ReadSample(static_cast<DWORD>(MF_SOURCE_READER_ANY_STREAM), 0, &source, &flags, &time, &sample);
         if (FAILED(hr)) return hr;
         auto it = mapping.find(source);
         if ((flags & MF_SOURCE_READERF_ERROR) || it == mapping.end()) return E_FAIL;

@@ -20,6 +20,10 @@
             <Grid ClipToBounds="True">
                 <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                     ScrubbingEnabled="True" MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Failed"/>
+                <Image x:Name="Frame" Stretch="Uniform" Visibility="Collapsed"/>
+                <Border x:Name="MutedHint" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#DC171D36" CornerRadius="7" Padding="10,5" Margin="9">
+                    <TextBlock Text="Silent preview" Foreground="White" FontSize="12"/>
+                </Border>
                 <TextBlock x:Name="PlayerStatus" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                     Text="Opening recording…" TextWrapping="Wrap" Foreground="White" Margin="18"/>
             </Grid>

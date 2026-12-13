@@ -103,6 +103,35 @@ namespace NowayShot
             }
         }
 
+        internal static async Task Frames(string video, long from, long end, Action<long, byte[]> receive, CancellationToken token)
+        {
+            string engine = await Task.Run(Engine.Prepare, token);
+            token.ThrowIfCancellationRequested();
+            using (var child = Engine.Start(engine, "--frames " + Quote(video) + $" {from} {end}"))
+            using (token.Register(() => Terminate(child)))
+            {
+                var errors = child.StandardError.ReadToEndAsync();
+                try
+                {
+                    string line;
+                    bool decoded = false;
+                    while ((line = await child.StandardOutput.ReadLineAsync()) != null)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        int space = line.IndexOf(' ');
+                        if (space <= 0 || !long.TryParse(line.Substring(0, space), out long ms)) continue;
+                        receive(ms, Convert.FromBase64String(line.Substring(space + 1)));
+                        decoded = true;
+                    }
+                    await Task.Run(() => child.WaitForExit());
+                    token.ThrowIfCancellationRequested();
+                    if (child.ExitCode != 0 || !decoded)
+                        throw new IOException("Could not show frames (" + child.ExitCode + "). " + await errors);
+                }
+                finally { Terminate(child); }
+            }
+        }
+
         internal static Task Remux(string source, string destination, CancellationToken token) =>
             Command("--remux " + Quote(source) + " " + Quote(destination), token);
 

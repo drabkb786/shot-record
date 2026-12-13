@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 namespace NowayShot
@@ -18,6 +19,9 @@ namespace NowayShot
         private long savedEnd;
         private bool tracking;
         private bool available;
+        private bool silent;
+        private bool animating;
+        private CancellationTokenSource frames;
         private bool closed;
         private bool closeRequested;
         private CancellationTokenSource encoding;
@@ -33,7 +37,7 @@ namespace NowayShot
             timer.Tick += FollowPlayer;
             Loaded += LoadVideo;
             Closing += ClosingEditor;
-            Closed += (s, e) => { closed = true; timer.Stop(); Player.Close(); };
+            Closed += (s, e) => { closed = true; CancelFrames(); timer.Stop(); Player.Close(); };
         }
 
         private static string Stamp(long ms)
@@ -60,7 +64,8 @@ namespace NowayShot
                 UpdateRange();
                 Player.Source = new Uri(project.Source);
                 Player.Play();
-                Player.Pause();
+                await Task.Delay(2000);
+                if (!available && !silent && !closed) UseFrames();
             }
             catch (Exception ex)
             {
@@ -72,7 +77,7 @@ namespace NowayShot
 
         private void Opened(object sender, RoutedEventArgs e)
         {
-            if (closed) return;
+            if (closed || silent) return;
             available = Playback.IsEnabled = true;
             PlayerStatus.Visibility = Visibility.Collapsed;
             Player.Pause();
@@ -81,11 +86,94 @@ namespace NowayShot
 
         private void Failed(object sender, ExceptionRoutedEventArgs e)
         {
+            if (!closed && length > 0) UseFrames();
+        }
+
+        internal void UseFrames()
+        {
+            if (silent) return;
+            silent = true;
+            available = false;
             timer.Stop();
-            available = Playback.IsEnabled = false;
+            Player.Close();
+            Frame.Visibility = MutedHint.Visibility = Visibility.Visible;
             Playback.Content = "Play";
-            PlayerStatus.Text = "Playback unavailable. Check Windows media features.\nYou can still set trim times and export.";
-            PlayerStatus.Visibility = Visibility.Visible;
+            Playback.IsEnabled = false;
+            DisplayFrames(false);
+        }
+
+        private void CancelFrames()
+        {
+            var prior = frames;
+            frames = null;
+            animating = false;
+            prior?.Cancel();
+        }
+
+        private async void DisplayFrames(bool play)
+        {
+            CancelFrames();
+            using (var source = new CancellationTokenSource())
+            {
+                frames = source;
+                animating = play;
+                Playback.Content = play ? "Pause" : "Play";
+                long start = Math.Min(Position, Math.Max(0, length - 50));
+                try
+                {
+                    if (!play) await Task.Delay(120, source.Token);
+                    await Media.Frames(project.Source, start, play ? project.End : start, (at, pixels) =>
+                    {
+                        if (frames != source) return;
+                        var photo = new BitmapImage();
+                        using (var input = new MemoryStream(pixels))
+                        {
+                            photo.BeginInit();
+                            photo.CacheOption = BitmapCacheOption.OnLoad;
+                            photo.StreamSource = input;
+                            photo.EndInit();
+                        }
+                        photo.Freeze();
+                        Frame.Source = photo;
+                        PlayerStatus.Visibility = Visibility.Collapsed;
+                        Playback.IsEnabled = true;
+                        if (play)
+                        {
+                            tracking = true;
+                            Timeline.Value = at;
+                            tracking = false;
+                            UpdatePosition();
+                        }
+                    }, source.Token);
+                    if (play && frames == source)
+                    {
+                        tracking = true;
+                        Timeline.Value = project.End;
+                        tracking = false;
+                        UpdatePosition();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (frames == source)
+                    {
+                        PlayerStatus.Text = "Preview unavailable. You can still set times and export.";
+                        PlayerStatus.ToolTip = ex.Message;
+                        PlayerStatus.Visibility = Visibility.Visible;
+                        Frame.Source = null;
+                        Playback.IsEnabled = false;
+                    }
+                }
+                finally
+                {
+                    if (frames == source)
+                    {
+                        Playback.Content = "Play";
+                        animating = false;
+                        frames = null;
+                    }
+                }
+            }
         }
 
         private void UpdateRange()
@@ -116,6 +204,7 @@ namespace NowayShot
             Timeline.Value = Math.Max(0, Math.Min(ms, length));
             tracking = false;
             if (available) Player.Position = TimeSpan.FromMilliseconds(Position);
+            else if (silent) DisplayFrames(false);
             UpdatePosition();
         }
 
@@ -124,6 +213,7 @@ namespace NowayShot
             if (tracking || length == 0) return;
             PauseVideo();
             if (available) Player.Position = TimeSpan.FromMilliseconds(Position);
+            else if (silent) DisplayFrames(false);
             UpdatePosition();
         }
 
@@ -139,6 +229,7 @@ namespace NowayShot
 
         private void PauseVideo()
         {
+            if (animating) CancelFrames();
             if (available) Player.Pause();
             timer.Stop();
             Playback.Content = "Play";
@@ -146,15 +237,17 @@ namespace NowayShot
 
         private void Ended(object sender, RoutedEventArgs e)
         {
+            if (!available) return;
             PauseVideo();
             MoveTo(project.End);
         }
 
         private void Toggle(object sender, RoutedEventArgs e)
         {
-            if (!available) return;
-            if (timer.IsEnabled) { PauseVideo(); return; }
+            if (!available && !silent) return;
+            if (animating || timer.IsEnabled) { PauseVideo(); return; }
             if (Position < project.Start || Position >= project.End) MoveTo(project.Start);
+            if (silent) { DisplayFrames(true); return; }
             Player.Play();
             timer.Start();
             Playback.Content = "Pause";

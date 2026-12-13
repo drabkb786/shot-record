@@ -571,6 +571,7 @@ int wmain(int argc, wchar_t* argv[]) {
         return 0;
     }
     if ((argc == 3 && wcscmp(argv[1], L"--duration") == 0) ||
+        (argc == 5 && wcscmp(argv[1], L"--frames") == 0) ||
         (argc == 6 && wcscmp(argv[1], L"--trim") == 0)) return editVideo(argc, argv);
     if (argc == 4 && wcscmp(argv[1], L"--remux") == 0) return remuxRecording(argv[2], argv[3]);
     if (argc != 3) return 1;
