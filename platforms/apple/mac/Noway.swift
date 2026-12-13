@@ -6,11 +6,12 @@ import AVFoundation
 final class Delegate: NSObject, NSApplicationDelegate {
     var saving = false
     var awaiting = false
+    var onExit: (() -> Void)?
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if saving {
             if !awaiting {
                 awaiting = true
-                NotificationCenter.default.post(name: Notification.Name("NowayStop"), object: nil)
+                onExit?()
             }
             return .terminateLater
         }
@@ -33,6 +34,9 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     private var stream: SCStream?
     private var recording: SCRecordingOutput?
     private var destination: URL?
+    private var pending: URL?
+    private var stopping = false
+    private var starting = false
     private var stopRequested = false
     let folder = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("Noway Shot")
 
@@ -50,10 +54,12 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
                 return
             }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try ClipStore.checkSpace(folder)
             let file = folder.appendingPathComponent("Noway Shot \(UUID().uuidString.prefix(10)).mp4")
             let settings = SCStreamConfiguration()
-            settings.width = display.width / 2 * 2
-            settings.height = display.height / 2 * 2
+            let scale = min(1.0, 3840.0 / Double(max(display.width, display.height)))
+            settings.width = Int(Double(display.width) * scale) / 2 * 2
+            settings.height = Int(Double(display.height) * scale) / 2 * 2
             settings.showsCursor = cursor
             settings.capturesAudio = audio
             settings.excludesCurrentProcessAudio = true
@@ -62,7 +68,8 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             let filter = SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: [])
             let current = SCStream(filter: filter, configuration: settings, delegate: self)
             let config = SCRecordingOutputConfiguration()
-            config.outputURL = file
+            let partial = file.deletingPathExtension().appendingPathExtension("partial.mp4")
+            config.outputURL = partial
             config.outputFileType = .mp4
             config.videoCodecType = .h264
             let output = SCRecordingOutput(configuration: config, delegate: self)
@@ -70,7 +77,10 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             stream = current
             recording = output
             destination = file
+            pending = partial
+            starting = true
             try await current.startCapture()
+            starting = false
             if stopRequested { await stop() }
         } catch {
             finish(error.localizedDescription)
@@ -79,7 +89,8 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
 
     func stop() async {
         stopRequested = true
-        guard let current = stream else { return }
+        guard !starting, !stopping, let current = stream else { return }
+        stopping = true
         busy = true
         state = "Saving video…"
         do { try await current.stopCapture() }
@@ -87,6 +98,8 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     }
 
     private func finish(_ message: String) {
+        starting = false
+        stopping = false
         stream = nil
         recording = nil
         running = false
@@ -109,8 +122,12 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
         Task { @MainActor in
             guard recordingOutput === self.recording else { return }
-            self.saved = self.destination
-            self.finish("Saved to Movies / Noway Shot")
+            guard let file = self.destination, let partial = self.pending else { self.finish("No video path."); return }
+            do {
+                try ClipStore.commit(partial, to: file)
+                self.saved = file
+                self.finish("Saved to Movies / Noway Shot")
+            } catch { self.finish(error.localizedDescription) }
         }
     }
 
@@ -168,13 +185,14 @@ struct NowayShot: App {
                     Text("MP4   ·   Movies / Noway Shot").foregroundStyle(.secondary)
                     Spacer()
                     if let saved = recorder.saved {
+                        Button("Play") { NSWorkspace.shared.open(saved) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
                     }
                 }
-            }.padding(24).frame(width: 474).onAppear { recorder.delegate = delegate }
-                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("NowayStop"))) { _ in
-                    Task { await recorder.stop() }
-                }
+            }.padding(24).frame(width: 474).onAppear {
+                recorder.delegate = delegate
+                delegate.onExit = { [weak recorder] in Task { @MainActor in await recorder?.stop() } }
+            }
         }.windowResizability(.contentSize)
     }
 }

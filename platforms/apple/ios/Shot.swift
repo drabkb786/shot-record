@@ -1,6 +1,6 @@
 import SwiftUI
 import ReplayKit
-import AVFoundation
+import AVKit
 
 struct BroadcastButton: UIViewRepresentable {
     func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
@@ -15,6 +15,7 @@ struct BroadcastButton: UIViewRepresentable {
 
 struct LibraryView: View {
     @Environment(\.scenePhase) var phase
+    @State private var canRecord = false
     @State private var clips = [URL]()
     @State private var message = "Use the iOS broadcast button below."
     private var directory: URL? {
@@ -22,14 +23,19 @@ struct LibraryView: View {
     }
 
     func reload() {
+        #if targetEnvironment(simulator)
+        message = "Screen recording requires an iPhone or iPad with a signed app."
+        #else
         guard let directory else {
             message = "The app and broadcast extension need the same App Group."
             return
         }
+        canRecord = true
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         clips = files.filter { $0.pathExtension == "mp4" && !$0.lastPathComponent.contains(".partial.") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
         let error = directory.appendingPathComponent("failure.txt")
         message = (try? String(contentsOf: error, encoding: .utf8)) ?? "Tap the button and choose Start Broadcast."
+        #endif
     }
 
     var body: some View {
@@ -37,7 +43,11 @@ struct LibraryView: View {
             List {
                 VStack(spacing: 16) {
                     Text("Screen recording").font(.headline)
-                    BroadcastButton().frame(width: 72, height: 72).background(.pink, in: Circle())
+                    if canRecord {
+                        BroadcastButton().frame(width: 72, height: 72).background(.pink, in: Circle())
+                    } else {
+                        Image(systemName: "record.circle").font(.system(size: 56)).foregroundColor(.pink)
+                    }
                     Text(message).multilineTextAlignment(.center)
                     Text("Video only. Stop from the red iOS indicator. Recordings stay on this device.").font(.footnote)
                 }.frame(maxWidth: .infinity).padding(18)
@@ -45,8 +55,12 @@ struct LibraryView: View {
                 Section("Recordings") {
                     if clips.isEmpty { Text("Finished videos will appear here.").foregroundColor(.secondary) }
                     ForEach(clips, id: \.self) { url in
-                        ShareLink(item: url) {
-                            Label(url.deletingPathExtension().lastPathComponent, systemImage: "square.and.arrow.up")
+                        NavigationLink {
+                            VideoPlayer(player: AVPlayer(url: url))
+                                .navigationTitle("Recording")
+                                .toolbar { ShareLink(item: url) }
+                        } label: {
+                            Label(url.deletingPathExtension().lastPathComponent, systemImage: "play.circle")
                         }
                     }
                 }

@@ -3,6 +3,9 @@ cd platforms/apple
 mkdir -p generated dist
 xcodegen generate
 if [ "$1" = mac ]; then
+    xcrun swiftc shared/ClipStore.swift test/main.swift -o generated/check
+    generated/check
+    rm generated/check
     xcodebuild -project NowayShot.xcodeproj -scheme NowayMac -configuration Release -derivedDataPath build -destination "generic/platform=macOS" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
     path="build/Build/Products/Release/Noway Shot.app"
     codesign --force --sign - "$path"
@@ -15,7 +18,7 @@ else
     test -f "$path/PlugIns/NowayBroadcast.appex/NowayBroadcast"
     plutil -lint "$path/PlugIns/NowayBroadcast.appex/Info.plist"
     ditto -c -k --keepParent "$path" "dist/NowayShot-iOS-unsigned.zip"
-    zip -qr "dist/NowayShot-Xcode.zip" ios broadcast mac generated NowayShot.xcodeproj project.yml build.sh
+    zip -qr "dist/NowayShot-Xcode.zip" ios broadcast mac shared test generated NowayShot.xcodeproj project.yml build.sh
 fi
 if [ "$1" = mac ]; then
     open -n "$path"

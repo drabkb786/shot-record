@@ -31,6 +31,7 @@ class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         folder = location
+        do { try ClipStore.checkSpace(location) } catch { fail(error.localizedDescription); return }
         try? FileManager.default.removeItem(at: location.appendingPathComponent("failure.txt"))
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -42,27 +43,9 @@ class SampleHandler: RPBroadcastSampleHandler {
 
     private func start(_ frame: CVPixelBuffer, at time: CMTime, sample: CMSampleBuffer) throws {
         guard let temporary else { fail("Missing recording location."); return }
-        let w = CVPixelBufferGetWidth(frame), h = CVPixelBufferGetHeight(frame)
-        let scale = min(1.0, 1920.0 / Double(max(w,h)))
-        let options: [String:Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: Int(Double(w)*scale)/2*2,
-            AVVideoHeightKey: Int(Double(h)*scale)/2*2,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 6_000_000]
-        ]
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: options)
-        input.expectsMediaDataInRealTime = true
-        if let orientation = CMGetAttachment(sample, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber {
-            switch orientation.intValue {
-            case 6: input.transform = CGAffineTransform(rotationAngle: .pi / 2)
-            case 8: input.transform = CGAffineTransform(rotationAngle: -.pi / 2)
-            case 3: input.transform = CGAffineTransform(rotationAngle: .pi)
-            default: break
-            }
-        }
-        let encoder = try AVAssetWriter(outputURL: temporary, fileType: .mp4)
-        guard encoder.canAdd(input) else { fail("Unsupported video size."); return }
-        encoder.add(input)
+        let orientation = CMGetAttachment(sample, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber
+        let (encoder, input) = try ClipStore.writer(at: temporary, width: CVPixelBufferGetWidth(frame),
+            height: CVPixelBufferGetHeight(frame), orientation: orientation?.intValue ?? 1)
         guard encoder.startWriting() else { fail(encoder.error?.localizedDescription ?? "Cannot start recording."); return }
         encoder.startSession(atSourceTime: time)
         writer = encoder
@@ -99,10 +82,17 @@ class SampleHandler: RPBroadcastSampleHandler {
         stopped = true
         video?.markAsFinished()
         let done = DispatchSemaphore(value: 0)
+        let errorFile = finalURL.deletingLastPathComponent().appendingPathComponent("failure.txt")
         writer.finishWriting {
-            if writer.status == .completed { try? FileManager.default.moveItem(at: temporary, to: finalURL) }
-            done.signal()
+            defer { done.signal() }
+            do {
+                guard writer.status == .completed else { throw ClipIssue.encoder }
+                try ClipStore.commit(temporary, to: finalURL)
+                try? FileManager.default.removeItem(at: errorFile)
+            } catch { try? error.localizedDescription.write(to: errorFile, atomically: true, encoding: .utf8) }
         }
-        _ = done.wait(timeout: .now() + 5)
+        if done.wait(timeout: .now() + 5) == .timedOut {
+            try? "Video finalization took too long.".write(to: errorFile, atomically: true, encoding: .utf8)
+        }
     }
 }
