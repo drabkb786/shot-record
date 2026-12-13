@@ -1,5 +1,7 @@
 # Noway Shot 0.4.0 preview
 
+This page describes the earlier preview. See [0.5.0 changes and tests](../phase-5/README.md) for current platform support and upgrade steps.
+
 [Downloads](../../README.md) · [Capture, trim and recovery](../phase-3/README.md) · [Notices](../../NOTICE.txt)
 
 ## Windows recording

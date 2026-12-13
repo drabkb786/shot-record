@@ -2,21 +2,25 @@
 
 Noway Shot is a local screen recorder for tutorials, demos and walkthroughs. Windows is the main platform. The Windows editor lets you choose a focus point, zoom on clicks, highlight the cursor, add timed captions, blur a selected area and export several projects in one batch.
 
-**Version 0.4.0 · Preview**
+**Version 0.5.0 · Preview**
 
-[Phase 4 features and installation](docs/phase-4/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
+[0.5.0 upgrade guide and test results](docs/phase-5/README.md) · [Editing guide](docs/phase-4/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
 
 ## Builds
 
 | Platform | Package | Scope |
 | --- | --- | --- |
-| Windows x64 | [Installer and portable EXE](https://github.com/drabkb786/shot-record/actions/runs/49119985351/artifacts/16678413485) | Recorder, webcam, editor, recovery and batch export |
-| Linux X11 | [Debian package](https://github.com/drabkb786/shot-record/actions/runs/49120260743/artifacts/16678737676) | Desktop, selected area and optional audio input |
-| Android 9+ | [Preview APK](https://github.com/drabkb786/shot-record/actions/runs/49120260743/artifacts/16678841458) | Screen capture, pause and resume, video only |
-| macOS 15+ | [Universal Mac app](https://github.com/drabkb786/shot-record/actions/runs/49119687853/artifacts/16678592028) | Main display and optional system audio |
-| iOS and iPadOS 16+ | [Xcode project and unsigned app](https://github.com/drabkb786/shot-record/actions/runs/49119687853/artifacts/16678568553) | ReplayKit broadcast extension, video only. Apple provisioning required |
+| Windows x64 | [Installer and portable EXE](https://github.com/drabkb786/shot-record/actions/runs/49144161234/artifacts/16689256031) | Recorder, webcam, editor, recovery and batch export |
+| Linux X11 | [Debian package](https://github.com/drabkb786/shot-record/actions/runs/49145423760/artifacts/16689551468) | Desktop, selected area, optional audio input and partial video recovery |
+| Android 9+ | [Preview APK](https://github.com/drabkb786/shot-record/actions/runs/49144847782/artifacts/16689028581) | Screen capture, pause, resume and optional microphone |
+| macOS 15+ | [Universal Mac app](https://github.com/drabkb786/shot-record/actions/runs/49143949062/artifacts/16688279404) | Main display and optional system audio |
+| iOS and iPadOS 16+ | [Xcode project and unsigned app](https://github.com/drabkb786/shot-record/actions/runs/49143949062/artifacts/16689052473) | ReplayKit broadcast extension, video only. Apple provisioning required |
 
-Sign in to GitHub to download an Actions artifact and extract the ZIP. Artifacts expire. Windows previews are unsigned. The Android APK uses a temporary key. The Mac app is ad hoc signed. See the [platform guide](docs/phase-4/README.md) for build steps and test coverage.
+Sign in to GitHub to download an Actions artifact and extract the ZIP. Artifacts expire. Windows previews are unsigned. The Android APK uses a new temporary key. Back up videos before removing a previous preview. The Mac app is ad hoc signed. See the [build instructions](docs/phase-4/README.md#build-from-source) and [verified file hashes](docs/phase-5/SHA256SUMS.txt).
+
+## What changed in 0.5.0
+
+Windows stops when the selected window closes or is minimized. The editor skips unnecessary frame conversions, avoids duplicate batch jobs and protects existing video and project names. Linux can recover unfinished recordings. Android can capture your voice when you opt in. Apple builds check saved video samples and support local playback.
 
 ## First Windows recording
 
@@ -37,7 +41,7 @@ The preview records H.264 MP4 at 15, 30 or 60 fps, subject to the PC's capabilit
 | 2 · Import selected code | Integrate the Windows recorder, session controls, tests and required notices. | A clean Windows build records and decodes an MP4 and opens saved files in the system player. | Complete |
 | 3 · Build the app | Extend the recorder with a preview, audio device selection, project storage, area recording and recovery. | A Windows user can record, pause, resume, stop, reopen, trim and export an MP4. | Complete for Windows x64 preview |
 | 4 · Add features and platforms | Add editable zoom, cursor effects, webcam layouts, captions, blur and batch export. Extend to Linux and macOS, then native mobile capture. | Verify capture and playback on each supported target with its own permission flow. | Preview builds available. Physical device checks remain. |
-| 5 · Review and release | Review every module, fix defects and missing behavior, test performance, packaging, upgrades and licensing. | Publish only builds that pass the device and recovery checks, with test results and known limits. | Planned |
+| 5 · Review and release | Review every module, fix defects and missing behavior, test performance, packaging, upgrades and licensing. | Publish only builds that pass the device and recovery checks, with test results and known limits. | Automated review and fixes complete for the preview. Hardware tests and signing remain before release. |
 
 ## Reproduce Phase 1
 
