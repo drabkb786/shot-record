@@ -1,0 +1,72 @@
+{
+  "project": "Noway Shot",
+  "reviewed": "2026-12-13",
+  "sources": [
+    {
+      "id": "openscreen",
+      "name": "OpenScreen",
+      "repository": "getopenscreen/openscreen",
+      "commit": "211cfab73c777d37fb39f1400e1170b10bd1cb71",
+      "tree": "1b9fe359ad0ed7025c3479787951bf62e6230bb5",
+      "files": 2358,
+      "license": "MIT",
+      "license_sha256": {
+        "LICENSE": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b"
+      },
+      "use": "desktop-base-candidate"
+    },
+    {
+      "id": "capturia",
+      "name": "Capturia",
+      "repository": "MinhOmega/Capturia",
+      "commit": "8204e3e3cbe302eb8ece972ed1a01027aa99dc6f",
+      "tree": "3e8bb12bec5ab9b1cdb847ba518365297c1c0457",
+      "files": 1493,
+      "license": "MIT",
+      "license_sha256": {
+        "LICENSE": "c50045d70063c6c31df6f9928c10dc234f00ca296f90ebf2ab7572a9cc1ca571"
+      },
+      "use": "selective-reuse"
+    },
+    {
+      "id": "glide",
+      "name": "Glide",
+      "repository": "madesh-ops/glide-recorder",
+      "commit": "225b6d88c7940f1cf78a32cf366c487dc660442c",
+      "tree": "93c00533e619fe29b58b791bab59181eb6989edd",
+      "files": 98,
+      "license": "MIT OR Apache-2.0",
+      "license_sha256": {
+        "LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "LICENSE-MIT": "36883234ac0f7ced604acb44855adb991499aed0f4bd0efa5455972791affd17"
+      },
+      "use": "selective-reuse"
+    },
+    {
+      "id": "beaver",
+      "name": "Screen Beaver",
+      "repository": "ScreenBeaver/ScreenBeaver",
+      "commit": "5a572db6740bd979520ffc908cdd87cc70053f6d",
+      "tree": "2d7a51bd4d2455b600e578206b2bd45b7faa7ae2",
+      "files": 301,
+      "license": "MIT",
+      "license_sha256": {
+        "LICENSE": "221924d8c4a4537cda3b8604b9eb4590bbfb24839666a2cf6949fbefa1a7b4a9"
+      },
+      "use": "selective-reuse"
+    },
+    {
+      "id": "recordly",
+      "name": "Recordly",
+      "repository": "webadderallorg/Recordly",
+      "commit": "a33e6577540665ae994259602fec8b7be3ded308",
+      "tree": "8b41e8aa7652e3c81588c689ac41104ec7d7d645",
+      "files": 2686,
+      "license": "AGPL-3.0",
+      "license_sha256": {
+        "LICENSE.md": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee"
+      },
+      "use": "reference-only"
+    }
+  ]
+}
