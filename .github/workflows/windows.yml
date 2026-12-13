@@ -26,6 +26,22 @@ jobs:
         run: cmake --build build/native --config Release --parallel 4
       - name: Test capture engine
         run: ctest --test-dir build/native -C Release --output-on-failure
+      - name: Reject incomplete or unavailable signing identities
+        run: |
+          $cases = @(
+            @{ CertificateThumbprint = "123" },
+            @{ CertificateThumbprint = ("0" * 40); TimestampServer = "https://timestamp.invalid" }
+          )
+          foreach ($case in $cases) {
+            $rejected = $false
+            try { ./tools/windows/Package.ps1 @case }
+            catch {
+              if ($_.Exception.Message -notmatch "Signing requires|trusted signing certificate") { throw }
+              $rejected = $true
+            }
+            if (!$rejected -or (Test-Path build/package)) { throw "Unexpected unsigned fallback" }
+          }
+          Write-Host "PASS Missing signing keys cannot produce a release"
       - name: Build Windows app and installer
         run: ./tools/windows/Package.ps1
       - name: Test Windows launch

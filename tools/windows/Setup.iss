@@ -1,3 +1,6 @@
+#ifndef PackagePath
+#define PackagePath "..\..\build\package"
+#endif
 [Setup]
 AppId=Noway.Shot
 AppName=Noway Shot
@@ -10,7 +13,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 MinVersion=10.0.18362
-OutputDir=..\..\build\package
+OutputDir={#PackagePath}
 OutputBaseFilename=NowayShot-Setup-x64
 SetupIconFile=..\..\build\NowayShot.ico
 UninstallDisplayIcon={app}\NowayShot.exe
@@ -22,7 +25,7 @@ SolidCompression=yes
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
-Source: "..\..\build\package\NowayShot.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackagePath}\NowayShot.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

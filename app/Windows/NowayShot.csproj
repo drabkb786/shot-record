@@ -9,6 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../../build/NowayShot.ico</ApplicationIcon>
     <Version>0.6.0</Version>
+    <CaptureBinary Condition="'$(CaptureBinary)' == ''">../../build/native/Release/NowayShot.Capture.exe</CaptureBinary>
     <Product>Noway Shot</Product>
     <Company>Noway</Company>
     <Description>Record your screen, windows and audio</Description>
@@ -18,7 +19,7 @@
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
-    <EmbeddedResource Include="../../build/native/Release/NowayShot.Capture.exe" LogicalName="Capture.exe" />
+    <EmbeddedResource Include="$(CaptureBinary)" LogicalName="Capture.exe" />
     <EmbeddedResource Include="../../NOTICE.txt" LogicalName="Notices" />
   </ItemGroup>
 </Project>

@@ -129,7 +129,7 @@ namespace NowayShot
                 if (closing) return;
                 string engine = await Task.Run(Engine.Prepare);
                 string decoded = await Engine.Verify(engine, FilePath, true);
-                var results = SetupCheck.Inspect(decoded, recorder.Stats, fps, mic, pc, camera, interrupted || recorder.SourceEnded);
+                var results = SetupCheck.Inspect(decoded, recorder.Stats, fps, mic, pc, camera >= 0, interrupted || recorder.SourceEnded);
                 Readings.ItemsSource = results;
                 report = SetupCheck.Summary(results, fps);
                 Copy.Visibility = Visibility.Visible;
