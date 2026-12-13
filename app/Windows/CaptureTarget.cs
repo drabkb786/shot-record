@@ -77,7 +77,7 @@ namespace NowayShot
             return targets;
         }
 
-        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "")
+        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1)
         {
             if (IsWindow)
             {
@@ -90,6 +90,7 @@ namespace NowayShot
             var request = new Dictionary<string, object>
             {
                 ["schemaVersion"] = 3,
+                ["webcamEnabled"] = camera >= 0, ["cameraCorner"] = Math.Max(camera,0),
                 ["isArea"] = !Area.IsEmpty, ["areaX"] = Area.X, ["areaY"] = Area.Y,
                 ["areaWidth"] = Area.Width, ["areaHeight"] = Area.Height,
                 ["microphoneDeviceId"] = mic ? microphone : "",

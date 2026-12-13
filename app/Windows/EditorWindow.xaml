@@ -1,10 +1,43 @@
 <Window x:Class="NowayShot.EditorWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Edit recording · Noway Shot" Width="904" Height="706" MinWidth="730" MinHeight="490"
+    Title="Edit recording · Noway Shot" Width="1080" Height="748" MinWidth="790" MinHeight="490"
     FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterOwner" Background="#F4F5FA"
     Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Grid Margin="22,17">
+    <Grid Margin="17,15">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="256"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="1" Margin="14,0,0,0" Background="White" CornerRadius="16" Padding="13,16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ToolsPanel" IsEnabled="False">
+                    <TextBlock Text="Video effects" FontWeight="Bold" FontSize="18" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ZoomClicks" Content="Auto zoom on clicks" Click="SwitchEffects"/>
+                    <CheckBox x:Name="Highlight" Content="Cursor highlight" Click="SwitchEffects"/>
+                    <TextBlock x:Name="TrackingNote" Text="Enable cursor tracking before recording to use these effects." FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                    <Border Height="1" Background="#EAEBF4" Margin="0,12"/>
+                    <TextBlock Text="From playhead" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="SpanBox" SelectedIndex="1">
+                        <ComboBoxItem Content="1 second"/><ComboBoxItem Content="2 seconds"/>
+                        <ComboBoxItem Content="5 seconds"/><ComboBoxItem Content="Until video ends"/>
+                    </ComboBox>
+                    <DockPanel Margin="0,10,0,8">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=Magnify, Path=Value, StringFormat={}{0}%}" Margin="6,0,0,0"/>
+                        <Slider x:Name="Magnify" Minimum="125" Maximum="300" TickFrequency="25" IsSnapToTickEnabled="True" Value="175" AutomationProperties.Name="Zoom amount"/>
+                    </DockPanel>
+                    <UniformGrid Columns="2">
+                        <Button Content="Zoom" x:Name="ZoomButton" Click="BeginPick" Margin="0,0,4,0"/>
+                        <Button Content="Blur" Click="BeginPick" Margin="4,0,0,0"/>
+                    </UniformGrid>
+                    <Button x:Name="FinishPick" Visibility="Collapsed" Content="Cancel placement" Click="CancelPlacement" Margin="0,6,0,0"/>
+                    <TextBox x:Name="CaptionText" MinHeight="46" MaxLength="240" MaxHeight="80" Padding="7" Margin="0,13,0,6"
+                             TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderBrush="#CDD1DF" AutomationProperties.Name="Caption text"/>
+                    <Button Content="Add caption" Click="Caption" x:Name="AddCaption" Foreground="#453DAB" Background="#EDEAFF"/>
+                    <TextBlock Text="Timeline effects" FontWeight="SemiBold" Margin="0,13,0,6"/>
+                    <ListBox x:Name="CueList" Height="92" BorderBrush="#DFE1EF" SelectionChanged="SelectEffect" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    <Button Content="Remove selected" Background="Transparent" Foreground="#B72747" Click="RemoveEffect" Margin="0,4,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
@@ -13,7 +46,7 @@
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,14">
             <Button x:Name="Save" DockPanel.Dock="Right" Content="Save project" Click="SaveClicked" Background="White" IsEnabled="False"/>
-            <TextBlock Text="Trim" FontWeight="Bold" FontSize="22" Margin="0,0,15,0" VerticalAlignment="Center"/>
+            <TextBlock Text="Editor" FontWeight="Bold" FontSize="22" Margin="0,0,15,0" VerticalAlignment="Center"/>
             <TextBlock x:Name="FileLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="0,0,12,0"/>
         </DockPanel>
         <Border Grid.Row="1" Background="#111527" CornerRadius="14" Padding="6">
@@ -21,6 +54,10 @@
                 <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
                     ScrubbingEnabled="True" MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Failed"/>
                 <Image x:Name="Frame" Stretch="Uniform" Visibility="Collapsed"/>
+                <Canvas x:Name="PickSurface" Background="Transparent" Visibility="Collapsed" Cursor="Cross" Panel.ZIndex="5"
+                        MouseLeftButtonDown="BeginDrag" MouseMove="Drag" MouseLeftButtonUp="EndDrag">
+                    <Border x:Name="DragBox" IsHitTestVisible="False" BorderThickness="2" BorderBrush="White" Background="#554F43DC" Visibility="Collapsed"/>
+                </Canvas>
                 <Border x:Name="MutedHint" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#DC171D36" CornerRadius="7" Padding="10,5" Margin="9">
                     <TextBlock Text="Silent preview" Foreground="White" FontSize="12"/>
                 </Border>
@@ -66,5 +103,6 @@
                 <ProgressBar x:Name="Progress" Height="6" Margin="0,6,0,0" Visibility="Collapsed" Maximum="100" Foreground="#524EDF"/>
             </StackPanel>
         </DockPanel>
+        </Grid>
     </Grid>
 </Window>

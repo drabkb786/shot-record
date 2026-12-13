@@ -62,6 +62,8 @@ namespace NowayShot
                 Controls.IsEnabled = Render.IsEnabled = Save.IsEnabled = true;
                 MoveTo(savedStart);
                 UpdateRange();
+                InitEffects();
+                if (StyleData.Active) { UseFrames(); return; }
                 Player.Source = new Uri(project.Source);
                 Player.Play();
                 await Task.Delay(2000);
@@ -135,6 +137,7 @@ namespace NowayShot
                         }
                         photo.Freeze();
                         Frame.Source = photo;
+                        ShowPickFrame();
                         PlayerStatus.Visibility = Visibility.Collapsed;
                         Playback.IsEnabled = true;
                         if (play)
@@ -144,7 +147,7 @@ namespace NowayShot
                             tracking = false;
                             UpdatePosition();
                         }
-                    }, source.Token);
+                    }, source.Token, picking == 0 ? StyleData : null);
                     if (play && frames == source)
                     {
                         tracking = true;
@@ -188,7 +191,7 @@ namespace NowayShot
             UpdatePosition();
         }
 
-        private bool Dirty => length > 0 && (savedStart != project.Start || savedEnd != project.End);
+        private bool Dirty => length > 0 && (edited || savedStart != project.Start || savedEnd != project.End);
         private long Position => (long)Math.Round(Timeline.Value);
 
         private void UpdatePosition()
@@ -272,6 +275,7 @@ namespace NowayShot
             try
             {
                 project.Save();
+                edited = false;
                 savedStart = project.Start;
                 savedEnd = project.End;
                 Note.Text = "Saved " + Path.GetFileName(project.FileName);
@@ -291,6 +295,7 @@ namespace NowayShot
         {
             if (encoding != null) { encoding.Cancel(); Render.IsEnabled = false; return; }
             PauseVideo();
+            if (picking != 0) CancelPlacement(this, null);
             var picker = new SaveFileDialog
             {
                 AddExtension = true, DefaultExt = ".mp4", Filter = "MP4 video|*.mp4",
@@ -310,7 +315,7 @@ namespace NowayShot
         {
             encoding = new CancellationTokenSource();
             var source = encoding;
-            Controls.IsEnabled = Save.IsEnabled = false;
+            ToolsPanel.IsEnabled = Controls.IsEnabled = Save.IsEnabled = false;
             Render.Content = "Cancel export";
             Progress.Value = 0;
             Progress.Visibility = Visibility.Visible;
@@ -321,7 +326,7 @@ namespace NowayShot
                 {
                     if (encoding == source) Progress.Value = Math.Min(100, Math.Max(0, p));
                 });
-                await Media.Export(project.Source, file, project.Start, project.End, source.Token, progress);
+                await Media.Export(project.Source, file, project.Start, project.End, source.Token, progress, StyleData);
                 Note.Text = "Saved " + Path.GetFileName(file);
                 Note.ToolTip = file;
                 return true;
@@ -331,7 +336,7 @@ namespace NowayShot
             finally
             {
                 Render.Content = "Export MP4";
-                Controls.IsEnabled = Save.IsEnabled = Render.IsEnabled = true;
+                ToolsPanel.IsEnabled = Controls.IsEnabled = Save.IsEnabled = Render.IsEnabled = true;
                 Progress.Visibility = Visibility.Collapsed;
                 encoding = null;
                 source.Dispose();

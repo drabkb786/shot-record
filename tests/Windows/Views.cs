@@ -75,6 +75,13 @@ internal static class Views
                 Require(editor.Timeline.Value >= 1000, "Silent player follows selected range");
                 if (editor.Playback.Content.ToString() == "Pause") Click(editor.Playback);
                 await Task.Delay(300);
+                editor.Timeline.Value = 500;
+                editor.CaptionText.Text = "Noway Shot  •  Recording a tutorial";
+                Click(editor.AddCaption);
+                Click(editor.Save);
+                timeout.Restart();
+                await Task.Delay(1000);
+                Require(editor.CueList.Items.Count == 1 && ShotProject.Open(video).Style.Cues.Count == 1, "Caption saved in editor");
                 Snapshot(editor, "NowayShot-Editor.png");
                 var export = Path.Combine(Path.GetDirectoryName(video), Guid.NewGuid().ToString("N") + ".mp4");
                 Require(await editor.ExportTo(export), "Editor export " + editor.Note.Text);

@@ -1,7 +1,7 @@
 [Setup]
 AppId=Noway.Shot
 AppName=Noway Shot
-AppVersion=0.3.0
+AppVersion=0.4.0
 AppPublisher=Noway
 DefaultDirName={localappdata}\Programs\Noway Shot
 DefaultGroupName=Noway Shot

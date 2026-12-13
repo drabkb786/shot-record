@@ -48,6 +48,7 @@ namespace NowayShot
             catch (UnauthorizedAccessException) { }
             SetFolderLabel();
             timer.Tick += Tick;
+            pointerTimer.Tick += SamplePointer;
             Closing += ClosingWindow;
             SourceInitialized += Setup;
             Closed += (s, e) => { UnregisterHotKey(hwnd, ToggleId); UnregisterHotKey(hwnd, PauseId); };
@@ -197,14 +198,25 @@ namespace NowayShot
             Clock.Text = "00:00:00";
             SetUI("STARTING", true);
             timer.Start();
+            captured = new Effects();
+            held = true;
+            if (TrackCursor.IsChecked == true) pointerTimer.Start();
             string state = "READY", error = null;
             try
             {
                 lastVideo = await session.Run(target, folder, fps, Microphone.IsChecked == true,
-                    Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice));
+                    Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice),
+                    Camera.IsChecked == true ? CameraCorner.SelectedIndex : -1);
                 state = "SAVED";
                 Remember(lastVideo);
-                try { ShotProject.New(lastVideo).Save(); }
+                try
+                {
+                    var project = ShotProject.New(lastVideo);
+                    captured.Follow = captured.Points.Any(p => p.Click);
+                    captured.Halo = captured.Points.Count > 0;
+                    project.Style = captured;
+                    project.Save();
+                }
                 catch (Exception ex) { error = "Video saved. Could not save its project. " + ex.Message; }
             }
             catch (OperationCanceledException) { state = "CANCELLED"; }
@@ -220,6 +232,8 @@ namespace NowayShot
             {
                 elapsed.Stop();
                 timer.Stop();
+                pointerTimer.Stop();
+                captured = null;
                 session.Changed -= SessionChanged;
                 session = null;
                 SetUI(state, false);
@@ -286,7 +300,7 @@ namespace NowayShot
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot 0.3.0  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot 0.4.0  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();
