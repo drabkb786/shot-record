@@ -1,4 +1,6 @@
-# Noway Shot for Windows
+# Noway Shot for Windows · 0.2.0
+
+These are the original Phase 2 notes. See the [current recording and editing guide](../phase-3/README.md) for area capture, device selection and recovery.
 
 [Roadmap](../../README.md) · [Upstream versions](../phase-1/sources.lock.json) · [Notices](../../NOTICE.txt) · [Windows builds](https://github.com/drabkb786/shot-record/actions/workflows/windows.yml)
 
@@ -41,7 +43,11 @@ ctest --test-dir build/native -C Release --output-on-failure
 ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe
 ```
 
-The package directory is build/package. The integration test opens an animated window, requests capture of that window only, pauses and resumes, finalizes the result and decodes the whole clip. Run it in an interactive Windows desktop session.
+The package directory is build/package. The current integration test opens an animated window, captures it and also tests a small area of the primary desktop. Use an interactive, clean test desktop with no private content. The test writes a generated window clip to build/Sample.mp4. The optional UI test uses that file and saves screenshots to the package folder.
+
+```powershell
+./tests/Windows/bin/Release/net48/NowayShot.Tests.exe build/Sample.mp4
+```
 
 ## Windows verification · 13 December 2026
 
