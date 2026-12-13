@@ -1,25 +1,32 @@
 # Noway Shot
 
-A screen recorder and video editor for tutorials, product demos and walkthroughs. Windows PCs are the first target. Linux, macOS, Android, iPhone and iPad are planned.
+Noway Shot records tutorials, product demos and walkthroughs on Windows PCs. Video editing, Linux, macOS, Android, iPhone and iPad are planned.
 
-**Phase 1 complete · 13 December 2026**  
-Five source snapshots were fetched and verified. This repository contains the research, the roadmap and a tool to reproduce the source review. The application and installers are still to come.
+**Windows x64 preview · 0.2.0**
 
-[Feature review](docs/phase-1/README.md) · [Checks and limits](docs/phase-1/checks.md) · [Pinned source versions](docs/phase-1/sources.lock.json)
+[Download the tested package](https://github.com/drabkb786/shot-record/actions/runs/49103091318/artifacts/16671980787) · [View the passing run](https://github.com/drabkb786/shot-record/actions/runs/49103091318)
 
-## First Windows recording
+Sign in to GitHub to download the Actions artifact, then extract the ZIP. Artifacts expire. The build instructions below reproduce it from source.
 
-Select a screen, window or area. Choose the microphone and PC audio, check the preview, then record. Pause and resume without losing sync. Stop, play back the MP4 and open the editable project.
+[Windows build instructions](docs/phase-2/README.md) · [Build history](https://github.com/drabkb786/shot-record/actions/workflows/windows.yml) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
 
-The first reliability goal is to keep a usable recording even if the app closes unexpectedly. The recorder should also check disk space, warn about missing audio and keep pixels outside a selected area out of saved media.
+## First recording
+
+1. Use Windows 10 version 1903 or later or Windows 11 x64 with .NET Framework 4.8 and Media Foundation. On N editions, the Media Feature Pack may be needed.
+2. Choose **NowayShot-Setup-x64.exe** for a per-user install or run **NowayShot.exe** directly. These are unsigned preview builds.
+3. Choose a monitor or an open window, a frame rate and any audio sources. The microphone and PC audio switches start off. PC audio includes sound from other applications.
+4. Use **Ctrl+Shift+F9** to start or stop and **Ctrl+Shift+F10** to pause or resume. The on-screen buttons work without shortcuts. Minimize the recorder to keep its controls out of a full-screen take.
+5. Select **Play** after the file has been checked. **Folder** opens the destination, which defaults to Videos → Noway Shot.
+
+The preview records H.264 MP4 at 15, 30 or 60 fps, subject to the PC's capabilities. The app checks free space and verifies the first frames before naming a recording complete. Area selection, automatic recovery, the timeline editor, webcam overlays and mobile versions are planned.
 
 ## Five phases
 
 | Phase | Work | Completion check | Status |
 | --- | --- | --- | --- |
 | 1 · Fetch and review | Inspect five repositories, pin their versions, identify useful features and check license boundaries. | Every source tree and license matches the inventory. Findings and test limits are documented. | Complete |
-| 2 · Import selected code | Start with the Windows recorder and session model. Bring over selected compatible modules, tests and required notices. | A clean Windows build records and plays a short clip with its own Noway Shot identity. | Planned |
-| 3 · Build the app | Create the controls, preview, hotkeys, audio selection, project storage, area recording and recovery. | A Windows user can record, pause, resume, stop, reopen, trim and export an MP4. | Planned |
+| 2 · Import selected code | Integrate the Windows recorder, session controls, tests and required notices. | A clean Windows build records and decodes an MP4 and opens saved files in the system player. | Complete |
+| 3 · Build the app | Extend the recorder with a preview, audio device selection, project storage, area recording and recovery. | A Windows user can record, pause, resume, stop, reopen, trim and export an MP4. | Planned |
 | 4 · Add features and platforms | Add editable zoom, cursor effects, webcam layouts, captions, blur and batch export. Extend to Linux and macOS, then native mobile capture. | Verify capture and playback on each supported target with its own permission flow. | Planned |
 | 5 · Review and release | Review every module, fix defects and missing behavior, test performance, packaging, upgrades and licensing. | Publish only builds that pass the device and recovery checks, with test results and known limits. | Planned |
 
