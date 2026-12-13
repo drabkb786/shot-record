@@ -1,0 +1,31 @@
+name: Noway Shot Apple
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "platforms/apple/**"
+      - ".github/workflows/apple.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mac, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Xcode project generator
+        run: command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+      - name: Compile and check app
+        run: bash platforms/apple/build.sh ${{ matrix.device }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Apple-${{ matrix.device }}
+          path: platforms/apple/dist/
+          if-no-files-found: error

@@ -1,0 +1,89 @@
+name: NowayShot
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.4.0"
+    NOWAY_ID: my.noway.shot
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  NowayMac:
+    type: application
+    platform: macOS
+    sources: [mac]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(NOWAY_ID).mac
+        PRODUCT_NAME: Noway Shot
+    info:
+      path: generated/Mac.plist
+      properties:
+        CFBundleDisplayName: Noway Shot
+        CFBundleShortVersionString: "0.4.0"
+        CFBundleVersion: "4"
+        LSMinimumSystemVersion: "15.0"
+        NSHighResolutionCapable: true
+        NSScreenCaptureUsageDescription: Record the main display to a local video when you press Start.
+        NSAudioCaptureUsageDescription: Include Mac audio when you enable Mac audio.
+  NowayMobile:
+    type: application
+    platform: iOS
+    sources: [ios]
+    dependencies:
+      - target: NowayBroadcast
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(NOWAY_ID)
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: generated/Mobile.plist
+      properties:
+        CFBundleDisplayName: Noway Shot
+        CFBundleShortVersionString: "0.4.0"
+        CFBundleVersion: "4"
+        UILaunchScreen: {}
+    entitlements:
+      path: generated/Mobile.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(NOWAY_ID)
+  NowayBroadcast:
+    type: app-extension
+    platform: iOS
+    sources: [broadcast]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(NOWAY_ID).Broadcast
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+    entitlements:
+      path: generated/Broadcast.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(NOWAY_ID)
+    info:
+      path: generated/Broadcast.plist
+      properties:
+        CFBundleDisplayName: Noway Shot
+        CFBundleShortVersionString: "0.4.0"
+        CFBundleVersion: "4"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+schemes:
+  NowayMac:
+    build:
+      targets:
+        NowayMac: all
+  NowayMobile:
+    build:
+      targets:
+        NowayMobile: all
