@@ -513,6 +513,7 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
 void readCaptureCommands(CaptureControl& control, const std::function<void(bool)>& onPauseChanged) {
     std::string line;
     while (std::getline(std::cin, line)) {
+        if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
 
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
             line.pop_back();

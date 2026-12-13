@@ -55,6 +55,16 @@ static class Program
             Console.WriteLine(await Engine.Verify(engine, video, true));
             Check(new FileInfo(video).Length > 1000, "Video decodes from beginning to end");
             File.Delete(video);
+            var direct = new Recorder();
+            var take = direct.Run(CaptureTarget.FromWindow(sample.Handle, "Test surface"), root, 15, false, false, true);
+            await Until(() => direct.Started, take);
+            await Task.Delay(1400);
+            direct.Stop();
+            string second = await take;
+            Console.WriteLine(await Engine.Verify(engine, second, true));
+            Check(second != video && File.Exists(second), "Stop as first command, second session");
+            File.Delete(second);
+            Directory.Delete(root);
         }
         finally { recorder.Stop(); }
     }

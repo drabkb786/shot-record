@@ -126,10 +126,12 @@ namespace NowayShot
             if (process == null || process.HasExited) return;
             try
             {
-                process.StandardInput.WriteLine(command);
-                process.StandardInput.Flush();
+                var stream = process.StandardInput.BaseStream;
+                byte[] packet = Encoding.ASCII.GetBytes(command + "\n");
+                stream.Write(packet, 0, packet.Length);
+                stream.Flush();
             }
-            catch (IOException) { process.StandardInput.Close(); }
+            catch (IOException) { process.StandardInput.BaseStream.Close(); }
         }
 
         public void Stop()
