@@ -15,11 +15,10 @@ public:
     using FrameCallback = WgcSession::FrameCallback;
 
     static std::string requestedBackend() {
-        const char* raw = std::getenv("OPENSCREEN_CAPTURE_BACKEND");
-        if (!raw) {
-            return {};
-        }
-        std::string value(raw);
+        char raw[16]{};
+        const DWORD length = GetEnvironmentVariableA("OPENSCREEN_CAPTURE_BACKEND", raw, sizeof(raw));
+        if (!length || length >= sizeof(raw)) return {};
+        std::string value(raw, length);
         for (char& c : value) {
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         }

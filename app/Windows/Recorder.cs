@@ -8,7 +8,8 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 
 [assembly: InternalsVisibleTo("NowayShot.Tests")]
 
@@ -146,13 +147,19 @@ namespace NowayShot
 
         private async Task ReadEvents(Process child)
         {
-            var serializer = new JavaScriptSerializer();
+            var serializer = new DataContractJsonSerializer(typeof(Dictionary<string, object>),
+                new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
             string line;
             while ((line = await child.StandardOutput.ReadLineAsync()) != null)
             {
                 if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
                 Dictionary<string, object> message;
-                try { message = serializer.Deserialize<Dictionary<string, object>>(line); }
+                try
+                {
+                    using (var data = new MemoryStream(Encoding.UTF8.GetBytes(line)))
+                        message = (Dictionary<string, object>)serializer.ReadObject(data);
+                }
+                catch (SerializationException) { continue; }
                 catch (ArgumentException) { continue; }
                 catch (InvalidOperationException) { continue; }
                 if (message == null || !message.TryGetValue("event", out object kind)) continue;

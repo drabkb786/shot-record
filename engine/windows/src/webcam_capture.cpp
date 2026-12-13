@@ -252,7 +252,7 @@ std::vector<WebcamFormat> readNativeFormats(IMFSourceReader* reader) {
     for (DWORD index = 0;; ++index) {
         Microsoft::WRL::ComPtr<IMFMediaType> nativeType;
         const HRESULT hr =
-            reader->GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, index, &nativeType);
+            reader->GetNativeMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), index, &nativeType);
         if (hr == MF_E_NO_MORE_TYPES || FAILED(hr)) {
             break;
         }
@@ -286,7 +286,7 @@ void selectNativeFormat(IMFSourceReader* reader, const WebcamFormat& wanted) {
     for (DWORD index = 0;; ++index) {
         Microsoft::WRL::ComPtr<IMFMediaType> nativeType;
         const HRESULT hr =
-            reader->GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, index, &nativeType);
+            reader->GetNativeMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), index, &nativeType);
         if (hr == MF_E_NO_MORE_TYPES || FAILED(hr)) {
             return;
         }
@@ -317,7 +317,7 @@ void selectNativeFormat(IMFSourceReader* reader, const WebcamFormat& wanted) {
             }
         }
 
-        if (SUCCEEDED(reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, nativeType.Get()))) {
+        if (SUCCEEDED(reader->SetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, nativeType.Get()))) {
             return;
         }
     }
@@ -375,7 +375,7 @@ bool WebcamCapture::configureReader(
                     1);
             }
             if (SUCCEEDED(sourceReader_->SetCurrentMediaType(
-                    MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, outputType.Get()))) {
+                    static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, outputType.Get()))) {
                 return true;
             }
             if (sized) {
@@ -395,11 +395,11 @@ bool WebcamCapture::configureReader(
         std::cerr << "ERROR: Webcam accepted neither NV12 nor RGB32 output" << std::endl;
         return false;
     }
-    sourceReader_->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE);
-    sourceReader_->SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE);
+    sourceReader_->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
+    sourceReader_->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), TRUE);
 
     Microsoft::WRL::ComPtr<IMFMediaType> currentType;
-    if (!succeeded(sourceReader_->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType),
+    if (!succeeded(sourceReader_->GetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), &currentType),
                    "GetCurrentMediaType(webcam)")) {
         return false;
     }
@@ -457,7 +457,7 @@ void WebcamCapture::captureLoop() {
         Microsoft::WRL::ComPtr<IMFSample> sample;
         const auto readStartedAt = std::chrono::steady_clock::now();
         HRESULT hr = sourceReader_->ReadSample(
-            MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+            static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),
             0,
             &streamIndex,
             &flags,

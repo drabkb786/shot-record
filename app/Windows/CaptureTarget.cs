@@ -6,7 +6,8 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Web.Script.Serialization;
+using System.IO;
+using System.Runtime.Serialization.Json;
 using System.Windows.Forms;
 
 namespace NowayShot
@@ -75,18 +76,24 @@ namespace NowayShot
             }
             else if (!Screen.AllScreens.Any(s => s.DeviceName == device && s.Bounds == bounds))
                 throw new InvalidOperationException("Your display layout changed. Refresh the source list.");
-            return new JavaScriptSerializer().Serialize(new
+            var request = new Dictionary<string, object>
             {
-                schemaVersion = 2,
-                sourceType = IsWindow ? "window" : "display",
-                windowHandle = Handle.ToInt64().ToString(CultureInfo.InvariantCulture),
-                ownerPid = pid,
-                hasDisplayBounds = !IsWindow,
-                displayX = bounds.X, displayY = bounds.Y,
-                displayW = bounds.Width, displayH = bounds.Height,
-                fps,
-                captureMic = mic, captureSystemAudio = sound, captureCursor = cursor
-            });
+                ["schemaVersion"] = 2,
+                ["sourceType"] = IsWindow ? "window" : "display",
+                ["windowHandle"] = Handle.ToInt64().ToString(CultureInfo.InvariantCulture),
+                ["ownerPid"] = pid,
+                ["hasDisplayBounds"] = !IsWindow,
+                ["displayX"] = bounds.X, ["displayY"] = bounds.Y,
+                ["displayW"] = bounds.Width, ["displayH"] = bounds.Height,
+                ["fps"] = fps,
+                ["captureMic"] = mic, ["captureSystemAudio"] = sound, ["captureCursor"] = cursor
+            };
+            using (var bytes = new MemoryStream())
+            {
+                var json = new DataContractJsonSerializer(request.GetType(), new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
+                json.WriteObject(bytes, request);
+                return Encoding.UTF8.GetString(bytes.ToArray());
+            }
         }
 
         private delegate bool Visitor(IntPtr handle, IntPtr data);

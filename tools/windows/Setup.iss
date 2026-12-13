@@ -33,4 +33,4 @@ Name: "{autodesktop}\Noway Shot"; Filename: "{app}\NowayShot.exe"; Tasks: deskto
 Filename: "{app}\NowayShot.exe"; Description: "Launch Noway Shot"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: files; Name: "{localappdata}\Noway Shot\Engine\*\NowayShot.Capture.exe"
+Type: filesandordirs; Name: "{localappdata}\Noway Shot\Engine"

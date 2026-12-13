@@ -89,6 +89,12 @@ bool WgcSession::createD3DDevice() {
     }
 #endif
 
+    if (FAILED(hr)) {
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            featureLevels, ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, d3dDevice_.ReleaseAndGetAddressOf(),
+            &featureLevel, d3dContext_.ReleaseAndGetAddressOf());
+    }
+
     if (!succeeded(hr, "D3D11CreateDevice")) {
         return false;
     }

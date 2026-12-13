@@ -10,7 +10,7 @@ using Microsoft::WRL::ComPtr;
 static int decode(const wchar_t* path, bool full) {
     ComPtr<IMFSourceReader> reader;
     if (FAILED(MFCreateSourceReaderFromURL(path, nullptr, &reader))) return 11;
-    const DWORD stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM;
+    const DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
     ComPtr<IMFMediaType> native, type;
     GUID codec = {};
     UINT32 width = 0, height = 0;
@@ -18,7 +18,7 @@ static int decode(const wchar_t* path, bool full) {
         FAILED(native->GetGUID(MF_MT_SUBTYPE, &codec)) || codec != MFVideoFormat_H264 ||
         FAILED(MFGetAttributeSize(native.Get(), MF_MT_FRAME_SIZE, &width, &height)) ||
         width < 2 || height < 2) return 12;
-    if (FAILED(reader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE)) ||
+    if (FAILED(reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE)) ||
         FAILED(reader->SetStreamSelection(stream, TRUE)) ||
         FAILED(MFCreateMediaType(&type)) ||
         FAILED(type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video)) ||
