@@ -1,22 +1,31 @@
 # Noway Shot
 
-Noway Shot records tutorials, product demos and walkthroughs on Windows PCs. Trim recordings, save projects and export MP4 clips locally. Linux, macOS, Android, iPhone and iPad are planned.
+Noway Shot is a local screen recorder for tutorials, demos and walkthroughs. Windows is the main platform. The Windows editor lets you choose a focus point, zoom on clicks, highlight the cursor, add timed captions, blur a selected area and export several projects in one batch.
 
-**Windows x64 preview · 0.3.0**
+**Version 0.4.0 · Preview**
 
-[Download the tested package](https://github.com/drabkb786/shot-record/actions/runs/49113965134/artifacts/16675719736) · [View the passing run](https://github.com/drabkb786/shot-record/actions/runs/49113965134)
+[Phase 4 features and installation](docs/phase-4/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
 
-Sign in to GitHub to download the Actions artifact, then extract the ZIP. Artifacts expire. The build instructions below reproduce it from source.
+## Builds
 
-[Recording and editing guide](docs/phase-3/README.md) · [Windows build instructions](docs/phase-2/README.md#build-locally) · [Build history](https://github.com/drabkb786/shot-record/actions/workflows/windows.yml) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
+| Platform | Package | Scope |
+| --- | --- | --- |
+| Windows x64 | [Installer and portable EXE](https://github.com/drabkb786/shot-record/actions/runs/49119985351/artifacts/16678413485) | Recorder, webcam, editor, recovery and batch export |
+| Linux X11 | [Debian package](https://github.com/drabkb786/shot-record/actions/runs/49120260743/artifacts/16678737676) | Desktop, selected area and optional audio input |
+| Android 9+ | [Preview APK](https://github.com/drabkb786/shot-record/actions/runs/49120260743/artifacts/16678841458) | Screen capture, pause and resume, video only |
+| macOS 15+ | [Universal Mac app](https://github.com/drabkb786/shot-record/actions/runs/49119687853/artifacts/16678592028) | Main display and optional system audio |
+| iOS and iPadOS 16+ | [Xcode project and unsigned app](https://github.com/drabkb786/shot-record/actions/runs/49119687853/artifacts/16678568553) | ReplayKit broadcast extension, video only. Apple provisioning required |
 
-## First recording
+Sign in to GitHub to download an Actions artifact and extract the ZIP. Artifacts expire. Windows previews are unsigned. The Android APK uses a temporary key. The Mac app is ad hoc signed. See the [platform guide](docs/phase-4/README.md) for build steps and test coverage.
+
+## First Windows recording
 
 1. Use Windows 10 version 1903 or later or Windows 11 x64 with .NET Framework 4.8 and Media Foundation. On N editions, the Media Feature Pack may be needed.
 2. Choose **NowayShot-Setup-x64.exe** for a per-user install or run **NowayShot.exe** directly. These are unsigned preview builds.
-3. Choose a screen, window or rectangular area and check the frame with **Live preview**. Choose a frame rate and audio devices. The microphone and PC audio switches start off. PC audio includes sound from other applications.
-4. Use **Ctrl+Shift+F9** to start or stop and **Ctrl+Shift+F10** to pause or resume. The on-screen buttons work without shortcuts. Minimize the recorder to keep its controls out of a full-screen take.
-5. After the file has been checked, select **Play** or **Edit**. In the editor, set the start and end, save the project and choose **Export MP4** to create a separate video. **Folder** opens the destination, which defaults to Videos → Noway Shot.
+3. Pick a screen, window or rectangular area. Check the frame with **Live preview** and select a frame rate. Microphone and PC audio start off. PC audio includes sound from other applications.
+4. Enable **Webcam** to record the camera in one corner. Enable **Track cursor for auto zoom** to save pointer positions and left clicks in the local project. Both start off.
+5. Use **Ctrl+Shift+F9** to start or stop and **Ctrl+Shift+F10** to pause or resume. The on-screen buttons work without shortcuts. Minimize the recorder to keep its controls out of a full-screen take.
+6. After the file has been checked, select **Play** or **Edit**. In the editor, set the start and end, add effects, save the project and choose **Export MP4** to create a separate video. **Folder** opens the destination, which defaults to Videos → Noway Shot.
 
 The preview records H.264 MP4 at 15, 30 or 60 fps, subject to the PC's capabilities. The app checks free space and verifies the first frames before naming a recording complete. Use **Open project** to resume editing and **Recover** to try to salvage an interrupted recording. Recovery needs intact metadata and at least one complete video fragment.
 
@@ -27,7 +36,7 @@ The preview records H.264 MP4 at 15, 30 or 60 fps, subject to the PC's capabilit
 | 1 · Fetch and review | Inspect five repositories, pin their versions, identify useful features and check license boundaries. | Every source tree and license matches the inventory. Findings and test limits are documented. | Complete |
 | 2 · Import selected code | Integrate the Windows recorder, session controls, tests and required notices. | A clean Windows build records and decodes an MP4 and opens saved files in the system player. | Complete |
 | 3 · Build the app | Extend the recorder with a preview, audio device selection, project storage, area recording and recovery. | A Windows user can record, pause, resume, stop, reopen, trim and export an MP4. | Complete for Windows x64 preview |
-| 4 · Add features and platforms | Add editable zoom, cursor effects, webcam layouts, captions, blur and batch export. Extend to Linux and macOS, then native mobile capture. | Verify capture and playback on each supported target with its own permission flow. | Planned |
+| 4 · Add features and platforms | Add editable zoom, cursor effects, webcam layouts, captions, blur and batch export. Extend to Linux and macOS, then native mobile capture. | Verify capture and playback on each supported target with its own permission flow. | Preview builds available. Physical device checks remain. |
 | 5 · Review and release | Review every module, fix defects and missing behavior, test performance, packaging, upgrades and licensing. | Publish only builds that pass the device and recovery checks, with test results and known limits. | Planned |
 
 ## Reproduce Phase 1
