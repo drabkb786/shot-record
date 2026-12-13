@@ -6,6 +6,7 @@ on:
     paths:
       - "platforms/android/**"
       - "platforms/linux/**"
+      - "tests/linux/**"
       - ".github/workflows/ports.yml"
 permissions:
   contents: read
@@ -30,6 +31,8 @@ jobs:
           test -s "$clip"
           ffmpeg -v error -xerror -i "$clip" -f null -
           ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$clip" | grep '320,240'
+      - name: Recover a killed encoder and truncated audio and video packets
+        run: timeout 60 python3 tests/linux/recovery.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: NowayShot-Linux

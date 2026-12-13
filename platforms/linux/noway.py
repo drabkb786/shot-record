@@ -60,9 +60,13 @@ def recover(source):
     dest = source.with_name(source.name[:-12] + " (recovered).mp4")
     temporary = source.with_name(".rebuild-" + uuid4().hex + ".mp4")
     try:
-        subprocess.run(["ffmpeg", "-nostdin", "-n", "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
+        subprocess.run(["ffmpeg", "-nostdin", "-n", "-v", "error", "-fflags", "+discardcorrupt", "-protocol_whitelist", "file", "-f", "mov",
                         "-i", str(source), "-map", "0:v:0", "-map", "0:a?", "-c", "copy", str(temporary)],
                        check=True, capture_output=True, timeout=300)
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
+                        "-f", "mov", "-i", str(temporary), "-map", "0:v:0", "-map", "0:a?",
+                        "-f", "null", "-"], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=max(300, temporary.stat().st_size // 100000))
         publish(temporary, dest)
         return dest
     finally:
