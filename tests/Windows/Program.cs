@@ -77,6 +77,25 @@ static class Program
             await Media.Export(video, output, 300, 1500, System.Threading.CancellationToken.None);
             Console.WriteLine(await Engine.Verify(engine, output, true));
             Check(Math.Abs(await Media.Duration(output) - 1200) <= 200, "Trim, export and decode 1200 ms");
+            var project = ShotProject.New(video);
+            project.Save();
+            project.Start = 300;
+            project.End = 1500;
+            project.Save();
+            var reopened = ShotProject.Open(project.FileName);
+            Check(reopened.Source == video && reopened.Start == 300 && reopened.End == 1500, "Save project and reopen edits");
+            var partial = Path.Combine(root, "Interrupted.partial.mp4");
+            File.Copy(video, partial);
+            long originalSize = new FileInfo(video).Length;
+            using (var stream = File.Open(partial, FileMode.Append))
+                stream.Write(new byte[] { 0, 0, 0, 32, 109, 111, 111, 102, 1, 2, 3, 4 }, 0, 12);
+            var repaired = await Recovery.Restore(partial, System.Threading.CancellationToken.None);
+            Check(new FileInfo(repaired).Length == originalSize && new FileInfo(partial).Length == originalSize + 12,
+                "Recovery drops an incomplete fragment and preserves the source");
+            Console.WriteLine(await Engine.Verify(engine, repaired, true));
+            File.Delete(project.FileName);
+            File.Delete(partial);
+            File.Delete(repaired);
             File.Delete(output);
             File.Delete(video);
             var direct = new Recorder();

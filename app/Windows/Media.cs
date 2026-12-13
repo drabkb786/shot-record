@@ -91,10 +91,10 @@ namespace NowayShot
                         if (line.StartsWith("preview ")) receive(Convert.FromBase64String(line.Substring(8)));
                     }
                     await Task.Run(() => child.WaitForExit());
-                    if (!token.IsCancellationRequested && child.ExitCode != 0)
+                    if (!token.IsCancellationRequested)
                     {
                         var message = (await errors).Trim();
-                        throw new IOException("Preview unavailable. " + (message.Length < 190 ? message : "Refresh the source and try again."));
+                        throw new IOException("Preview ended (" + child.ExitCode + "). " + (message.Length < 190 ? message : "Refresh the source and try again."));
                     }
                 }
                 finally { Terminate(child); }

@@ -57,7 +57,7 @@ struct CaptureArea {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         for (;;) {
             DWORD bytes = 0;
-            if (!PeekNamedPipe(input, nullptr, 0, nullptr, &bytes, nullptr) || bytes) return 0;
+            if (GetFileType(input) == FILE_TYPE_PIPE && !PeekNamedPipe(input, nullptr, 0, nullptr, &bytes, nullptr)) return 0;
             ID3D11Texture2D* frame = nullptr;
             int64_t timestamp = 0;
             if (!session.tryGetNextFrame(&frame, &timestamp)) {
