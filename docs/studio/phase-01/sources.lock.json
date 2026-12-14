@@ -1,0 +1,743 @@
+{
+  "reviewed": "2026-12-15",
+  "baseline": "c7d1881a73cf13bb260c408bfb9534a9242bb688",
+  "sources": [
+    {
+      "id": "openscreen",
+      "name": "OpenScreen",
+      "repository": "getopenscreen/openscreen",
+      "commit": "211cfab73c777d37fb39f1400e1170b10bd1cb71",
+      "tree": "1b9fe359ad0ed7025c3479787951bf62e6230bb5",
+      "commit_date": "2026-12-12",
+      "blobs": 2358,
+      "gitlinks": {},
+      "license_review": "MIT",
+      "notice_sha256": {
+        "LICENSE": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b",
+        "THIRD-PARTY-NOTICES.md": "d0bede6ca5a9c2a1850b8aa071f7d72b72aec99afc470b13aff60d06e695675d"
+      },
+      "anchors": [
+        [
+          "electron/native/wgc-capture/src/wgc_session.cpp",
+          241,
+          286
+        ],
+        [
+          "src/lib/cursor/cursorPathSmoothing.ts",
+          180,
+          234
+        ]
+      ]
+    },
+    {
+      "id": "capturia",
+      "name": "Capturia",
+      "repository": "MinhOmega/Capturia",
+      "commit": "8204e3e3cbe302eb8ece972ed1a01027aa99dc6f",
+      "tree": "3e8bb12bec5ab9b1cdb847ba518365297c1c0457",
+      "commit_date": "2026-09-13",
+      "blobs": 1493,
+      "gitlinks": {},
+      "license_review": "MIT plus inherited credits",
+      "notice_sha256": {
+        "LICENSE": "c50045d70063c6c31df6f9928c10dc234f00ca296f90ebf2ab7572a9cc1ca571",
+        "THIRD-PARTY-NOTICES.md": "e1e809b53caade65418b23d2ef30c1589050a3ed567ebfbee3d83f6dd4955d59"
+      },
+      "anchors": [
+        [
+          "src/lib/ai-edition/timeline/recordingMarkers.ts",
+          91,
+          127
+        ],
+        [
+          "src/lib/exporter/batchExport.ts",
+          42,
+          69
+        ]
+      ]
+    },
+    {
+      "id": "glide",
+      "name": "Glide",
+      "repository": "madesh-ops/glide-recorder",
+      "commit": "225b6d88c7940f1cf78a32cf366c487dc660442c",
+      "tree": "93c00533e619fe29b58b791bab59181eb6989edd",
+      "commit_date": "2026-10-11",
+      "blobs": 98,
+      "gitlinks": {},
+      "license_review": "MIT or Apache-2.0",
+      "notice_sha256": {
+        "LICENSE-MIT": "36883234ac0f7ced604acb44855adb991499aed0f4bd0efa5455972791affd17",
+        "LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "THIRD_PARTY_NOTICES.md": "7f5800050d4a1977cf7608b10ed9c78562533d54e3ac0271dcfb7cfcf9254713"
+      },
+      "anchors": [
+        [
+          "crates/studio-engine/src/recovery.rs",
+          103,
+          152
+        ],
+        [
+          "crates/studio-core/src/media.rs",
+          123,
+          162
+        ]
+      ]
+    },
+    {
+      "id": "beaver",
+      "name": "Screen Beaver",
+      "repository": "ScreenBeaver/ScreenBeaver",
+      "commit": "5a572db6740bd979520ffc908cdd87cc70053f6d",
+      "tree": "2d7a51bd4d2455b600e578206b2bd45b7faa7ae2",
+      "commit_date": "2026-11-05",
+      "blobs": 301,
+      "gitlinks": {},
+      "license_review": "MIT",
+      "notice_sha256": {
+        "LICENSE": "221924d8c4a4537cda3b8604b9eb4590bbfb24839666a2cf6949fbefa1a7b4a9"
+      },
+      "anchors": [
+        [
+          "src/lib/studio/keystrokes.ts",
+          14,
+          38
+        ],
+        [
+          "src/lib/studio/motion.ts",
+          448,
+          465
+        ]
+      ]
+    },
+    {
+      "id": "recordly",
+      "name": "Recordly",
+      "repository": "webadderallorg/Recordly",
+      "commit": "a33e6577540665ae994259602fec8b7be3ded308",
+      "tree": "8b41e8aa7652e3c81588c689ac41104ec7d7d645",
+      "commit_date": "2026-12-13",
+      "blobs": 2686,
+      "gitlinks": {},
+      "license_review": "AGPL-3.0",
+      "notice_sha256": {
+        "LICENSE.md": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee",
+        "THIRD_PARTY_NOTICES.md": "fad44a69e85aaacbbc9846839e138ea22c9e155ef59b15dacde5a541ba78fd1c",
+        "TRADEMARKS.md": "11aef853cb1135875648573e49ceee6f0f5c5e87a5f43b11a07c110cd92db7cd"
+      },
+      "anchors": [
+        [
+          "src/components/video-editor/clipSequence.ts",
+          59,
+          92
+        ],
+        [
+          "src/lib/exporter/sourceRedaction.ts",
+          21,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "obs",
+      "name": "OBS Studio",
+      "repository": "obsproject/obs-studio",
+      "commit": "107ddab658fb2728d852af9bf5882b6b9ce397c8",
+      "tree": "2ca8db864c3bf5ebdd30cc8b5c44f6b02aa54ce1",
+      "commit_date": "2026-12-14",
+      "blobs": 5264,
+      "gitlinks": {
+        "deps/libdshowcapture/src": "8878638324393815512f802640b0d5ce940161f1",
+        "plugins/obs-browser": "08a0ada1d77b7003735823ff07cf1be1fb427ac1",
+        "plugins/obs-websocket": "e28f84975984340e84fc4879cfc05741cc0afde1"
+      },
+      "license_review": "GPL-2.0-or-later for muxer",
+      "notice_sha256": {
+        "COPYING": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+        "AUTHORS": "483a635a4edde3bee3f084033c0d744b308bf3106fcfc952a4563ee4cd7bf880"
+      },
+      "anchors": [
+        [
+          "plugins/obs-ffmpeg/obs-ffmpeg-mux.c",
+          985,
+          1056
+        ],
+        [
+          "plugins/obs-filters/data/chroma_key_filter_v2.effect",
+          68,
+          98
+        ]
+      ]
+    },
+    {
+      "id": "sharex",
+      "name": "ShareX",
+      "repository": "ShareX/ShareX",
+      "commit": "9a806cad31da045b8d474f406a2ddc20280a86df",
+      "tree": "6dc5678edb77c76884e59f452e7148846ab88654",
+      "commit_date": "2026-11-30",
+      "blobs": 3115,
+      "gitlinks": {},
+      "license_review": "GPL-3.0 distribution",
+      "notice_sha256": {
+        "LICENSE.txt": "c53a65c2fd561c87eaabf1072ef5dcab8653042bc15308465f52413585eb6271"
+      },
+      "anchors": [
+        [
+          "ShareX.ScreenCaptureLib/ScrollingCaptureManager.cs",
+          282,
+          348
+        ],
+        [
+          "ShareX.ScreenCaptureLib/ScrollingCaptureManager.cs",
+          349,
+          388
+        ]
+      ]
+    },
+    {
+      "id": "kdenlive",
+      "name": "Kdenlive",
+      "repository": "KDE/kdenlive",
+      "commit": "006af0da0e63618fe4de316fc2943d71745318c4",
+      "tree": "731942a78e4c0d5f7eb85a351fb86c49c6258176",
+      "commit_date": "2026-12-14",
+      "blobs": 1876,
+      "gitlinks": {},
+      "license_review": "GPL-3.0-only or KDE accepted terms for reviewed files",
+      "notice_sha256": {
+        "COPYING": "b6a8bf63ae2c95b0aa256ee774680d7bd18f21f457da75466f7610b3b16acc4e",
+        "AUTHORS": "11f04dc382042962550752cfbd1f7dfe9fe9609ade3d795a098df943d65f10ef"
+      },
+      "anchors": [
+        [
+          "src/project/projectmanager.cpp",
+          772,
+          817
+        ],
+        [
+          "src/doc/documentchecker.cpp",
+          1384,
+          1422
+        ],
+        [
+          "src/project/dialogs/archivewidget.cpp",
+          225,
+          257
+        ]
+      ]
+    },
+    {
+      "id": "shotcut",
+      "name": "Shotcut",
+      "repository": "mltframework/shotcut",
+      "commit": "80b837b9abb1014cf6e3285a729970c535636280",
+      "tree": "1d2492946fbef92aa61451d51a2d2589decf51cb",
+      "commit_date": "2026-12-13",
+      "blobs": 3331,
+      "gitlinks": {},
+      "license_review": "GPL-3.0-or-later for reviewed files",
+      "notice_sha256": {
+        "COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      "anchors": [
+        [
+          "src/proxymanager.cpp",
+          89,
+          118
+        ],
+        [
+          "src/proxymanager.cpp",
+          421,
+          467
+        ],
+        [
+          "src/autosavefile.cpp",
+          31,
+          77
+        ]
+      ]
+    },
+    {
+      "id": "otio",
+      "name": "OpenTimelineIO",
+      "repository": "AcademySoftwareFoundation/OpenTimelineIO",
+      "commit": "11fdd911576acefed6389cd72db0a6a8ca99f9a9",
+      "tree": "b56e778f633d104b5bdb9c72c88d53db1c78aab2",
+      "commit_date": "2026-12-14",
+      "blobs": 407,
+      "gitlinks": {
+        "src/deps/Imath": "fbcfb9833fe78277299080e8700fcf749a468bb0",
+        "src/deps/minizip-ng": "7b2387161c542fa9f427352dcdef76097d0d692b",
+        "src/deps/pybind11": "45fab4087eaaff234227a10cf7845e8b07f28a98",
+        "src/deps/rapidjson": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f"
+      },
+      "license_review": "Apache-2.0",
+      "notice_sha256": {
+        "LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "NOTICE.txt": "e5ca061ef053cb9fd1b7146da3b10d4e4f2ec218445c3ba7f7edb32ae9452543"
+      },
+      "anchors": [
+        [
+          "src/opentime/timeRange.h",
+          168,
+          183
+        ],
+        [
+          "src/opentimelineio/track.cpp",
+          65,
+          92
+        ]
+      ]
+    },
+    {
+      "id": "mlt",
+      "name": "MLT",
+      "repository": "mltframework/mlt",
+      "commit": "5bf1ea8e88d39583be32b6c65222c46a5f3c0f04",
+      "tree": "f67c4ecf2367bb5fdab01f9e81d7777eb9b66b5f",
+      "commit_date": "2026-12-13",
+      "blobs": 1245,
+      "gitlinks": {
+        "src/modules/glaxnimate/glaxnimate": "56c4a3d97978668c41a2fdca8f3b33ed93b06ab1"
+      },
+      "license_review": "LGPL-2.1-or-later core, modules vary",
+      "notice_sha256": {
+        "COPYING": "592987e8510228d546540b84a22444bde98e48d03078d3b2eefcd889bec5ce8c",
+        "AUTHORS": "64533797c4669625aeb801368ce36815f275ebe5f4666bb10e2c27f261dd6b98"
+      },
+      "anchors": [
+        [
+          "src/framework/mlt_multitrack.c",
+          120,
+          154
+        ],
+        [
+          "src/framework/mlt_multitrack.c",
+          563,
+          607
+        ],
+        [
+          "src/framework/mlt_playlist.c",
+          1083,
+          1128
+        ]
+      ]
+    },
+    {
+      "id": "openshot",
+      "name": "libopenshot",
+      "repository": "OpenShot/libopenshot",
+      "commit": "714dac60dd02a1c384867b5c0675753f717b6c67",
+      "tree": "0f06f217f68dd7fa39526ffe1acd018ff791b3a9",
+      "commit_date": "2026-12-07",
+      "blobs": 523,
+      "gitlinks": {
+        "external/godot-cpp": "b0e3b1e4b78a606f48d162898afb5eeda533d2a9"
+      },
+      "license_review": "LGPL-3.0-or-later for reviewed files",
+      "notice_sha256": {
+        "COPYING": "ea8af5e789cb2d4e9b10bce3874982ade163b749b6bfbdb32e2df21c4d106de1",
+        "AUTHORS": "32a719a98cd07abf76e33e35a7776f1161af8124af5940d98808ef15bfe57a70"
+      },
+      "anchors": [
+        [
+          "src/KeyFrame.cpp",
+          34,
+          98
+        ],
+        [
+          "src/FrameMapper.cpp",
+          268,
+          329
+        ]
+      ]
+    },
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "repository": "FFmpeg/FFmpeg",
+      "commit": "b591b1fc0f69af869a2462963b96ef8aeeb456b6",
+      "tree": "9b138761f42548799df9f5ada7a62804717dd96f",
+      "commit_date": "2026-11-30",
+      "blobs": 10144,
+      "gitlinks": {},
+      "license_review": "LGPL base, GPL build with x264",
+      "notice_sha256": {
+        "LICENSE.md": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af",
+        "COPYING.GPLv2": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+        "COPYING.LGPLv2.1": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30"
+      },
+      "anchors": [
+        [
+          "libavfilter/vf_chromakey.c",
+          45,
+          74
+        ],
+        [
+          "libavfilter/af_biquads.c",
+          837,
+          859
+        ],
+        [
+          "libavfilter/vf_xfade.c",
+          2059,
+          2096
+        ]
+      ]
+    },
+    {
+      "id": "ocio",
+      "name": "OpenColorIO",
+      "repository": "AcademySoftwareFoundation/OpenColorIO",
+      "commit": "056325d88424627381572baa039c297ec9411de3",
+      "tree": "c91bf68efb971ed9b431ad9660cf545681b39677",
+      "commit_date": "2026-12-10",
+      "blobs": 1666,
+      "gitlinks": {},
+      "license_review": "BSD-3-Clause",
+      "notice_sha256": {
+        "LICENSE": "82a40c52065ee968aa62015735e84378ac11425db7a233e6a2dcd2c83fc24276",
+        "THIRD-PARTY.md": "2e0df1b675fcd133b78360b4d40539518ea1c2081be68e91a456fb9db51c5009"
+      },
+      "anchors": [
+        [
+          "src/OpenColorIO/fileformats/FileFormatIridasCube.cpp",
+          425,
+          453
+        ],
+        [
+          "src/OpenColorIO/fileformats/FileFormatIridasCube.cpp",
+          542,
+          563
+        ],
+        [
+          "src/OpenColorIO/Processor.cpp",
+          188,
+          219
+        ]
+      ]
+    },
+    {
+      "id": "frei0r",
+      "name": "frei0r",
+      "repository": "dyne/frei0r",
+      "commit": "ae2957025c235481fe251ed7e4c1414d180bbfa0",
+      "tree": "8720bf4d0b4c61af3d44f29e8d09205ba188a55f",
+      "commit_date": "2026-12-13",
+      "blobs": 610,
+      "gitlinks": {},
+      "license_review": "GPL-2.0-or-later for alpha filter",
+      "notice_sha256": {
+        "COPYING": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c",
+        "AUTHORS.md": "c80e235a2034de50768a4eb9e4e8e4a374b07a83a3aa0b4d7daca26604d2c879"
+      },
+      "anchors": [
+        [
+          "include/frei0r.h",
+          303,
+          342
+        ],
+        [
+          "src/filter/alpha0ps/alpha0ps_alpha0ps.c",
+          219,
+          281
+        ]
+      ]
+    },
+    {
+      "id": "opencv",
+      "name": "OpenCV",
+      "repository": "opencv/opencv",
+      "commit": "96c6e045db12e19df5d92cac33de7bee18a17667",
+      "tree": "1c6877fcac3764113e44852867fc246db80ce0c1",
+      "commit_date": "2026-12-14",
+      "blobs": 7506,
+      "gitlinks": {},
+      "license_review": "Apache-2.0 with file-specific credits",
+      "notice_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "COPYRIGHT": "5b8559278fabdb2d38e5251facf259e394f5dc2c604c5e91c1b3befb99ecbc11"
+      },
+      "anchors": [
+        [
+          "modules/video/src/lkpyramid.cpp",
+          516,
+          541
+        ],
+        [
+          "samples/cpp/tutorial_code/features/AKAZE_tracking/planar_tracking.cpp",
+          84,
+          135
+        ]
+      ]
+    },
+    {
+      "id": "ass",
+      "name": "libass",
+      "repository": "libass/libass",
+      "commit": "e8d515ae1b7021fa2c888daec730b7a90bd6f276",
+      "tree": "7811d78c12d0276d622733012f0c8b5de0296201",
+      "commit_date": "2026-12-14",
+      "blobs": 136,
+      "gitlinks": {},
+      "license_review": "ISC plus file notices",
+      "notice_sha256": {
+        "COPYING": "f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c"
+      },
+      "anchors": [
+        [
+          "libass/ass_shaper.c",
+          713,
+          743
+        ],
+        [
+          "libass/ass_shaper.c",
+          980,
+          1026
+        ],
+        [
+          "libass/ass_render.c",
+          3373,
+          3425
+        ]
+      ]
+    },
+    {
+      "id": "audacity",
+      "name": "Audacity",
+      "repository": "audacity/audacity",
+      "commit": "9467df710a1d880dd5afd3e382ca0f404ddf868c",
+      "tree": "a23a413eecba720d08fb7773678fb7e647e6b8f4",
+      "commit_date": "2026-12-14",
+      "blobs": 5529,
+      "gitlinks": {
+        "muse": "469f44a5bcd144cbced0480ded4449b6e0e3a314",
+        "muse_deps": "944995df0a8bf92fb8675a4cad4630f140bfa06e"
+      },
+      "license_review": "GPL-3.0 application, mixed files",
+      "notice_sha256": {
+        "LICENSE.txt": "1580ffb4a0c6bbb716324c645682964120eae418b9a1c51842cda140343cb139"
+      },
+      "anchors": [
+        [
+          "au3/libraries/au3-project-file-io/ProjectFileIO.cpp",
+          2180,
+          2227
+        ],
+        [
+          "au3/libraries/au3-builtin-effects/EqualizationFilter.cpp",
+          138,
+          161
+        ]
+      ]
+    },
+    {
+      "id": "rnnoise",
+      "name": "RNNoise",
+      "repository": "xiph/rnnoise",
+      "commit": "70f1d256acd4b34a572f999a05c87bf00b67730d",
+      "tree": "c0ac728a15009e016b58aad60cbb2d2e535d12ad",
+      "commit_date": "2025-02-22",
+      "blobs": 78,
+      "gitlinks": {},
+      "license_review": "BSD-3-Clause",
+      "notice_sha256": {
+        "COPYING": "45d37ca1cdb278c088e1aa85e0e65ca3a534ed86a28dcc96ca16810248a61d35",
+        "AUTHORS": "348b0956050157b718a11e1464633619b709b19b45172f336cef2205aa0cec63"
+      },
+      "anchors": [
+        [
+          "include/rnnoise.h",
+          62,
+          107
+        ],
+        [
+          "src/denoise.c",
+          457,
+          505
+        ]
+      ]
+    },
+    {
+      "id": "ebur",
+      "name": "libebur128",
+      "repository": "jiixyj/libebur128",
+      "commit": "1f3fc73c9526c462405613e4fedca5d0f9fad9fc",
+      "tree": "60c73c82a1e031fb9273d8ea99b2b125501086a8",
+      "commit_date": "2026-11-19",
+      "blobs": 37,
+      "gitlinks": {},
+      "license_review": "MIT",
+      "notice_sha256": {
+        "COPYING": "d6b4754bb67bdd08b97d5d11b2d7434997a371585a78fe77007149df3af8d09c"
+      },
+      "anchors": [
+        [
+          "ebur128/ebur128.c",
+          1485,
+          1530
+        ],
+        [
+          "ebur128/ebur128.h",
+          81,
+          94
+        ]
+      ]
+    },
+    {
+      "id": "stretch",
+      "name": "Signalsmith Stretch",
+      "repository": "Signalsmith-Audio/signalsmith-stretch",
+      "commit": "88061fd4eda56a2353c5d65c74aa3f4ccf76f9da",
+      "tree": "95e472f3c0ea7b4c2ddd269244093f2f7704a2a8",
+      "commit_date": "2026-10-22",
+      "blobs": 26,
+      "gitlinks": {
+        "cmd/util": "aeb4e31077a453566b58fff1c7e7e998ac824157"
+      },
+      "license_review": "MIT",
+      "notice_sha256": {
+        "LICENSE.txt": "ee2ef82481ffb445ecdd4b3a4c1f82c0cddb2da8fe39d8e8dc384fffb3e7f06f"
+      },
+      "anchors": [
+        [
+          "signalsmith-stretch.h",
+          41,
+          72
+        ],
+        [
+          "signalsmith-stretch.h",
+          107,
+          134
+        ],
+        [
+          "signalsmith-stretch.h",
+          427,
+          454
+        ]
+      ]
+    },
+    {
+      "id": "whisper",
+      "name": "whisper.cpp",
+      "repository": "ggml-org/whisper.cpp",
+      "commit": "c331e9ca30b539cb5104150cabd654b6d6cd011c",
+      "tree": "9b4afaf7ca61ff3041bd369403bcc0e78b4801a8",
+      "commit_date": "2026-12-11",
+      "blobs": 2340,
+      "gitlinks": {},
+      "license_review": "MIT",
+      "notice_sha256": {
+        "LICENSE": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+        "AUTHORS": "09800c8c5bdf54bcfd65d869c85ea1b1756016f15798bef9e706ca390ab04f12"
+      },
+      "anchors": [
+        [
+          "include/whisper.h",
+          503,
+          540
+        ],
+        [
+          "include/whisper.h",
+          565,
+          588
+        ],
+        [
+          "src/whisper.cpp",
+          7853,
+          7888
+        ]
+      ]
+    },
+    {
+      "id": "matting",
+      "name": "Robust Video Matting",
+      "repository": "PeterL1n/RobustVideoMatting",
+      "commit": "53d74c6826735f01f4406b5ca9075eee27bec094",
+      "tree": "85dc4773a09696b03d69e73300ddba8cb325af06",
+      "commit_date": "2023-03-13",
+      "blobs": 44,
+      "gitlinks": {},
+      "license_review": "GPL-3.0 code",
+      "notice_sha256": {
+        "LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b"
+      },
+      "anchors": [
+        [
+          "model/model.py",
+          40,
+          72
+        ],
+        [
+          "inference.py",
+          117,
+          144
+        ]
+      ]
+    },
+    {
+      "id": "ort",
+      "name": "ONNX Runtime",
+      "repository": "microsoft/onnxruntime",
+      "commit": "b99cd75b29a2873aba1c70be387c348b8d29faca",
+      "tree": "7b950f30c2d3109203b6218cce599242f62f82a9",
+      "commit_date": "2026-12-14",
+      "blobs": 11717,
+      "gitlinks": {
+        "cmake/external/emsdk": "c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56",
+        "cmake/external/libprotobuf-mutator": "4373c81cd7d50a65f7fbd8dc3779c0c3b1dc9d72",
+        "cmake/external/onnx": "e1ac8e74b620bbdc7ba07f0440806bd93f651a28"
+      },
+      "license_review": "MIT plus dependency notices",
+      "notice_sha256": {
+        "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "ThirdPartyNotices.txt": "d8696258afcf9df7827a5e01d6b6d55ee9b461b4e82020f5f48242deb9cc2270"
+      },
+      "anchors": [
+        [
+          "onnxruntime/core/framework/graph_partitioner.cc",
+          2154,
+          2204
+        ],
+        [
+          "include/onnxruntime/core/providers/dml/dml_provider_factory.h",
+          77,
+          109
+        ]
+      ]
+    },
+    {
+      "id": "vpl",
+      "name": "Intel VPL",
+      "repository": "intel/libvpl",
+      "commit": "ec718e8ede859f16d29c3cdeba3a3025031bc83d",
+      "tree": "13247e546ac95ee4882df7f2ebdc24cfad83ffd8",
+      "commit_date": "2026-11-19",
+      "blobs": 659,
+      "gitlinks": {},
+      "license_review": "MIT plus third-party terms",
+      "notice_sha256": {
+        "LICENSE": "bf1cfac2e2792b6e1e995ce103d70796aecaf2ec7e4c5fe5474f7acec7b4a677",
+        "third-party-programs.txt": "e3c92992b1df02b467ac086d7d3730f4c1fc2c2a1f2c520657c4c9f2085305a3"
+      },
+      "anchors": [
+        [
+          "examples/api2x/hello-encode/src/hello-encode.cpp",
+          71,
+          104
+        ],
+        [
+          "examples/api2x/hello-encode/src/hello-encode.cpp",
+          127,
+          143
+        ],
+        [
+          "examples/api2x/hello-encode/src/hello-encode.cpp",
+          158,
+          207
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+[
+  {
+    "rate": 24,
+    "variant": "shipped",
+    "expected": 62,
+    "actual": 60,
+    "maxGapFrames": 2,
+    "audio": 2.58,
+    "cuts": [
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      55
+    ]
+  },
+  {
+    "rate": 24,
+    "variant": "cumulative",
+    "expected": 62,
+    "actual": 62,
+    "maxGapFrames": 1,
+    "audio": 2.58,
+    "cuts": [
+      5,
+      10,
+      15,
+      21,
+      26,
+      31,
+      36,
+      41,
+      46,
+      52,
+      57
+    ]
+  },
+  {
+    "rate": 30,
+    "variant": "shipped",
+    "expected": 77,
+    "actual": 72,
+    "maxGapFrames": 2,
+    "audio": 2.58,
+    "cuts": [
+      6,
+      12,
+      18,
+      24,
+      30,
+      36,
+      42,
+      48,
+      54,
+      60,
+      66
+    ]
+  },
+  {
+    "rate": 30,
+    "variant": "cumulative",
+    "expected": 77,
+    "actual": 77,
+    "maxGapFrames": 1,
+    "audio": 2.58,
+    "cuts": [
+      6,
+      13,
+      19,
+      26,
+      32,
+      39,
+      45,
+      52,
+      58,
+      65,
+      71
+    ]
+  },
+  {
+    "rate": 60,
+    "variant": "shipped",
+    "expected": 155,
+    "actual": 155,
+    "maxGapFrames": 1,
+    "audio": 2.58,
+    "cuts": [
+      13,
+      26,
+      39,
+      52,
+      65,
+      78,
+      91,
+      104,
+      117,
+      130,
+      143
+    ]
+  },
+  {
+    "rate": 60,
+    "variant": "cumulative",
+    "expected": 155,
+    "actual": 155,
+    "maxGapFrames": 1,
+    "audio": 2.58,
+    "cuts": [
+      13,
+      26,
+      39,
+      52,
+      65,
+      77,
+      90,
+      103,
+      116,
+      129,
+      142
+    ]
+  }
+]

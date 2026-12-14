@@ -1,0 +1,42 @@
+[
+  {
+    "mode": "normal",
+    "project": "new",
+    "temporary": []
+  },
+  {
+    "mode": "disk-full",
+    "project": "old",
+    "temporary": []
+  },
+  {
+    "mode": "rename-denied",
+    "project": "old",
+    "temporary": []
+  },
+  {
+    "mode": "during-write",
+    "project": "old",
+    "temporary": [
+      "unreadable"
+    ]
+  },
+  {
+    "mode": "before-rename",
+    "project": "old",
+    "temporary": [
+      "new"
+    ]
+  },
+  {
+    "mode": "after-rename",
+    "project": "new",
+    "temporary": []
+  },
+  {
+    "unknownFieldPreserved": false
+  },
+  {
+    "unknownVersionRejected": true
+  }
+]

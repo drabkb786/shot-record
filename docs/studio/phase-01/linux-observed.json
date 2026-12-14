@@ -1,0 +1,251 @@
+{
+  "system": "linux",
+  "node": "v24.24.0",
+  "media500": {
+    "saved": 500,
+    "reopened": 500
+  },
+  "media501": {
+    "saved": 501,
+    "reopened": "Invalid Studio file."
+  },
+  "roundtrip": {
+    "sharedReference": true,
+    "urduSrt": true,
+    "sourceUnchanged": true
+  },
+  "trim": {
+    "total": 1,
+    "layerStarts": [
+      1,
+      2
+    ],
+    "markers": [
+      2
+    ],
+    "remainingSrt": 0
+  },
+  "split": {
+    "rate": 2,
+    "timeline": 0.6,
+    "sourceCut": 2.2
+  },
+  "pathLimits": [
+    {
+      "chars": 48,
+      "lastAccepted": 200,
+      "reason": "model cap"
+    },
+    {
+      "chars": 120,
+      "lastAccepted": 147,
+      "reason": "argument guard"
+    },
+    {
+      "chars": 220,
+      "lastAccepted": 96,
+      "reason": "argument guard"
+    }
+  ],
+  "ffmpeg": "7.1.6-0+deb13u1",
+  "filters": [
+    "chromakey",
+    "colorkey",
+    "despill",
+    "overlay",
+    "xfade",
+    "zoompan",
+    "perspective",
+    "lut3d",
+    "eq",
+    "curves",
+    "histogram",
+    "vectorscope",
+    "waveform",
+    "subtitles",
+    "drawtext",
+    "ass",
+    "vidstabdetect",
+    "minterpolate",
+    "equalizer",
+    "firequalizer",
+    "loudnorm",
+    "ebur128",
+    "afftdn",
+    "sidechaincompress",
+    "rubberband",
+    "arnndn"
+  ],
+  "encoders": [
+    "libx264",
+    "libx265",
+    "libsvtav1",
+    "libvpx-vp9",
+    "h264_qsv",
+    "h264_nvenc",
+    "aac",
+    "libmp3lame",
+    "flac",
+    "png",
+    "gif"
+  ],
+  "muxers": [
+    "mp4",
+    "matroska",
+    "mov",
+    "avi",
+    "webm",
+    "mp3",
+    "wav",
+    "flac",
+    "gif"
+  ],
+  "key": {
+    "green": 0,
+    "subject": 255
+  },
+  "equalizerDB": [
+    {
+      "hz": 100,
+      "gain": 0.015
+    },
+    {
+      "hz": 1000,
+      "gain": 5.999
+    },
+    {
+      "hz": 8000,
+      "gain": 0.021
+    }
+  ],
+  "banks": [
+    {
+      "bands": 10,
+      "q": 1.4,
+      "response": [
+        0.031,
+        5.992,
+        0.039
+      ]
+    },
+    {
+      "bands": 31,
+      "q": 4.32,
+      "response": [
+        -0.002,
+        5.975,
+        -0.007
+      ]
+    }
+  ],
+  "renders": [
+    {
+      "cadence": {
+        "frames": 72,
+        "maxMs": 48.333,
+        "minMs": 33.333
+      },
+      "size": [
+        854,
+        480
+      ],
+      "rate": 30,
+      "clips": 12,
+      "seconds": 2.58,
+      "streams": [
+        {
+          "codec_type": "video",
+          "duration": "2.531667",
+          "nb_frames": "72"
+        },
+        {
+          "codec_type": "audio",
+          "duration": "2.580000",
+          "nb_frames": "122"
+        }
+      ],
+      "decoded": true
+    },
+    {
+      "cadence": {
+        "frames": 30,
+        "maxMs": 16.667,
+        "minMs": 16.666
+      },
+      "size": [
+        1280,
+        720
+      ],
+      "rate": 60,
+      "clips": 1,
+      "seconds": 0.5,
+      "streams": [
+        {
+          "codec_type": "video",
+          "duration": "0.483333",
+          "nb_frames": "30"
+        },
+        {
+          "codec_type": "audio",
+          "duration": "0.500000",
+          "nb_frames": "25"
+        }
+      ],
+      "decoded": true
+    },
+    {
+      "cadence": {
+        "frames": 15,
+        "maxMs": 33.334,
+        "minMs": 33.333
+      },
+      "size": [
+        1920,
+        1080
+      ],
+      "rate": 30,
+      "clips": 1,
+      "seconds": 0.5,
+      "streams": [
+        {
+          "codec_type": "video",
+          "duration": "0.466667",
+          "nb_frames": "15"
+        },
+        {
+          "codec_type": "audio",
+          "duration": "0.500000",
+          "nb_frames": "25"
+        }
+      ],
+      "decoded": true
+    },
+    {
+      "cadence": {
+        "frames": 15,
+        "maxMs": 33.334,
+        "minMs": 33.333
+      },
+      "size": [
+        3840,
+        2160
+      ],
+      "rate": 30,
+      "clips": 1,
+      "seconds": 0.5,
+      "streams": [
+        {
+          "codec_type": "video",
+          "duration": "0.466667",
+          "nb_frames": "15"
+        },
+        {
+          "codec_type": "audio",
+          "duration": "0.500000",
+          "nb_frames": "25"
+        }
+      ],
+      "decoded": true
+    }
+  ]
+}

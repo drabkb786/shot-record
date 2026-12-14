@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 0 of 15 phases complete**
+**Approved 15 December 2026 · Windows PC first · 1 of 15 phases complete**
 
-**Next up** · Phase 01 covers the source review and the gaps in the current editor.
+**Next up** · [Phase 02 · Project protection and compatibility](docs/studio/phase-01/PROJECTS.md). Start with reliable project reopening and recovery after interrupted saves.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -10,11 +10,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
 ## Foundation
 
-- [ ] **01 · Research and source review** — Critical
+- [x] **01 · Research and source review** — Critical
 
   Review 20–25 open-source projects across capture, editing, compositing, audio, AI and hardware acceleration. Start with the [earlier inventory](docs/phase-1/README.md). Compare the current Windows build against the workflows below.
 
   **Completion check** — Publish the pinned revisions, source locations, license and attribution requirements, missing features and a reasoned decision on what to reuse, adapt or build for each subsystem.
+
+  **Results** — [Phase 01 report](docs/studio/phase-01/README.md) · [25 pinned sources](docs/studio/phase-01/SOURCES.md) · [Tests and observed limits](docs/studio/phase-01/TESTS.md) · [Research commit](https://github.com/drabkb786/shot-record/commit/493c5aba1ef7d5d565c95e8d70376a9cfbdffdad) · [Windows checks](https://github.com/drabkb786/shot-record/actions/runs/49371606734)
 
 - [ ] **02 · Project engine and data protection** — Critical
 

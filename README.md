@@ -6,6 +6,8 @@ Record a screen, window or selected area, then cut a tutorial, add narration and
 
 **[Studio 2.0 roadmap · 15 phases](ROADMAP.md)** tracks the next Windows-first release. Recording, editing, effects, audio and rendering come before the full interface redesign in Phase 13.
 
+**[Phase 01 research and tests](docs/studio/phase-01/README.md)** · The beta can save a project with 501 media references that it cannot reopen. Keep at most 500 files in each project’s media bin and keep an earlier save. Preserve any oversized project with its original media for recovery.
+
 **Windows 1.0.0 Beta 1** is an unsigned preview for 64-bit Windows 10 version 1903 or later and Windows 11. The recorder uses .NET Framework 4.8 and Media Foundation. N editions may need the Media Feature Pack. Windows may show an unknown publisher warning. Keep a backup of important projects.
 
 ![Studio timeline with an imported clip, title and music](https://github.com/drabkb786/shot-record/releases/download/v1.0.0-beta.1/Studio-Editor.png)
