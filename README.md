@@ -4,6 +4,8 @@ Record a screen, window or selected area, then cut a tutorial, add narration and
 
 **[Download the complete Windows x64 setup](https://github.com/drabkb786/shot-record/releases/download/v1.0.0-beta.1/NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe)** · [Release files and checksums](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) · [Studio guide](docs/studio/README.md)
 
+**[Studio 2.0 roadmap · 15 phases](ROADMAP.md)** tracks the next Windows-first release. Recording, editing, effects, audio and rendering come before the full interface redesign in Phase 13.
+
 **Windows 1.0.0 Beta 1** is an unsigned preview for 64-bit Windows 10 version 1903 or later and Windows 11. The recorder uses .NET Framework 4.8 and Media Foundation. N editions may need the Media Feature Pack. Windows may show an unknown publisher warning. Keep a backup of important projects.
 
 ![Studio timeline with an imported clip, title and music](https://github.com/drabkb786/shot-record/releases/download/v1.0.0-beta.1/Studio-Editor.png)
@@ -38,7 +40,7 @@ Open **Media → Recorder & classic editor** to edit `.nowayshot` projects, reco
 
 [Windows build and limitations](docs/studio/README.md) · [Previous Windows recorder](docs/phase-6/README.md) · [Other platforms](docs/phase-5/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
 
-## Five phases and follow-up
+## Earlier recorder milestones
 
 | Phase | Work | Completion check | Status |
 | --- | --- | --- | --- |
@@ -50,7 +52,7 @@ Open **Media → Recorder & classic editor** to edit `.nowayshot` projects, reco
 
 The [Windows 0.6.0 follow-up](docs/phase-6/README.md) adds on-device setup checks and an optional signing process for maintainers. The public preview remains unsigned.
 
-## Reproduce Phase 1
+## Reproduce the original recorder source review
 
 Use Git and Python 3.9 or later from the repository root. On Windows, `py -3` can replace `python3`.
 

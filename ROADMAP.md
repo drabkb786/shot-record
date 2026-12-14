@@ -1,0 +1,126 @@
+# Noway Shot Studio 2.0 roadmap
+
+**Approved 15 December 2026 · Windows PC first · 0 of 15 phases complete**
+
+**Next up** · Phase 01 covers the source review and the gaps in the current editor.
+
+Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
+
+Keep the current interface usable as each feature lands. Redesign the workspace in Phase 13 once the editing tools and their controls are in place. Test each phase as it lands, then link the relevant commits and test results when checking it off. Record remaining device limits explicitly.
+
+## Foundation
+
+- [ ] **01 · Research and source review** — Critical
+
+  Review 20–25 open-source projects across capture, editing, compositing, audio, AI and hardware acceleration. Start with the [earlier inventory](docs/phase-1/README.md). Compare the current Windows build against the workflows below.
+
+  **Completion check** — Publish the pinned revisions, source locations, license and attribution requirements, missing features and a reasoned decision on what to reuse, adapt or build for each subsystem.
+
+- [ ] **02 · Project engine and data protection** — Critical
+
+  Extend non-destructive editing with configurable history, autosave, crash recovery, backups, file locking, project versions, duplication, templates and portable project packages. Preserve access to existing Studio and classic projects.
+
+  **Completion check** — Reopen an older project, recover from an interrupted save, restore a previous version and move a packaged project between PCs. Verify original media remains unchanged.
+
+- [ ] **03 · Media engine and library** — Critical
+
+  Add folders, collections, favorites, recent media, search, duplicate detection, metadata, image sequences and format conversion. Generate thumbnails, waveforms and low-resolution proxies in the background. Support bulk relinking.
+
+  **Completion check** — Import mixed media, relink a moved folder, edit using proxies and confirm the final export uses the original resolution and timing.
+
+## Recording and editing
+
+- [ ] **04 · Advanced screen recording** — Critical
+
+  Target 4K and 60/120 fps where hardware permits. Add game, multi-monitor and multi-source capture, scheduled sessions, replay buffer, profiles, timer, automatic file splitting and low-space protection. Separate microphone, system sound and webcam tracks. Include live annotation, spotlight, click and keystroke display, zoom, webcam backgrounds, floating controls, mute shortcuts and scrolling screenshots.
+
+  **Completion check** — Test start, pause, resume, stop, replay and recovery on Windows. Measure frame drops and track synchronization with real devices. Document the tested resolutions and rates. Keep input capture opt-in and exclude sensitive typing from demonstrations.
+
+- [ ] **05 · Professional timeline and editing** — Critical
+
+  Support independent video and audio tracks, locks, mute, visibility, snapping, magnetic and ripple edits, split, trim, join, duplicate, frame stepping and markers. Add grouping, multi-select, nested sequences, compound clips, adjustment layers, attribute copying, J/L cuts, multicamera sync and range export. Include reverse, freeze frame, speed ramps, slow motion and stabilization.
+
+  **Completion check** — Cut a two-camera sequence with separate audio. Check sync after ripple edits, undo, save, reopen and export only the marked range.
+
+- [ ] **06 · Animation, masks and compositing** — Critical
+
+  Animate position, scale, rotation and opacity with keyframes, easing, Bézier curves and a graph editor. Add motion blur, zoom and pan, corner pinning, screen replacement, picture-in-picture, blend modes, 3D-style transforms and motion, object and face tracking. Support green, blue and custom color keys with spill suppression, edge refinement and animated feathered masks.
+
+  **Completion check** — Replace a webcam background, inspect fine edges and track a moving subject. Compare the preview and exported frames at keyframes and between them.
+
+- [ ] **07 · Color grading** — High
+
+  Add color wheels, RGB curves, HSL, white balance, exposure, highlights, shadows, saturation, skin tone controls, LUT import and presets, shot matching, auto correction, vignette and grain. Include histogram, RGB parade, vectorscope and before/after views.
+
+  **Completion check** — Grade reference clips, match two shots, save and reload a look, and compare scope readings and exported colors.
+
+## Creative tools
+
+- [ ] **08 · Effects and transitions** — High
+
+  Build an original preset library with live previews, intensity, timing, speed, direction and saved custom presets. Cover cinematic, glitch, distortion, camera motion, neon, light, retro, VHS, weather, music, blur, artistic and social video styles. Include zoom, spin, shake, cube, page turn, film burn, flash, light leak, liquid, ripple, whip pan, lens, shutter, slide, dissolve, reveal and pixel transitions.
+
+  **Completion check** — Render the preset catalog, compare previews with output, verify short-clip behavior and audio overlap, and reopen custom presets without losing settings.
+
+- [ ] **09 · Audio studio** — High
+
+  Add 10-band, 31-band and parametric equalizers, bass, treble, vocal clarity, stereo width, pan, compressor, limiter, gate, de-esser, reverb, echo, pitch, normalization and ducking. Include loudness and spectrum meters, voice recording, extraction, beat detection and synchronization. Provide voice effects such as robot, deep voice, radio and telephone, plus searchable music, ambience, impacts and transition sounds.
+
+  **Completion check** — Check EQ response with test tones, compare dialogue and music before and after ducking, measure peaks and verify effect settings survive export and project reload. Document distribution rights for every sound.
+
+- [ ] **10 · Images, text and graphics** — High
+
+  Add thumbnail and collage tools, photo adjustments, transparent PNGs, background removal, image animation, GIFs, stickers, drawing, watermarks, countdowns and reusable intro, outro, lower-third and social templates. Support custom fonts, Urdu, Arabic and English, gradients, neon, outlines, animated text, karaoke captions and SRT, VTT and ASS subtitles.
+
+  **Completion check** — Verify right-to-left shaping and mixed-language captions, transparent images, subtitle timing and appearance in a saved project and its export.
+
+- [ ] **11 · AI-assisted editing** — High
+
+  Prioritize offline processing with optional model downloads. Plan for 17 tools across three workflows.
+
+  - Speech and audio — Auto captions, subtitle translation, noise removal, voice isolation, silence removal and text to speech.
+  - Video — Background removal, upscaling, auto reframe, face blur, object removal and frame interpolation.
+  - Editing — Scene detection, smart zoom, highlight detection, beat sync and subtitle styling.
+
+  **Completion check** — Record model licenses, download sizes, memory use, processing time and sample results. Verify installed offline models without a network connection, allow cancellation and let users review or undo proposed edits.
+
+## Performance, design and release
+
+- [ ] **12 · Rendering, export and optimization** — Critical
+
+  Plan MP4, MKV, MOV, AVI, WebM, GIF, PNG, JPEG, MP3, WAV, AAC and FLAC outputs. Test H.264, H.265, VP9 and AV1 with supported containers. Add resolution, frame rate, bitrate, size estimates, transparent output, social presets, queued jobs, background rendering and pause/resume. Detect NVENC, AMD AMF and Intel Quick Sync with CPU fallback. Tune memory, proxy playback, preview resolution, cache cleanup and background tasks for low-end PCs.
+
+  **Completion check** — Decode representative exports from 720p through 4K. Compare CPU and available GPU paths, test interrupted jobs and measure playback, memory and export time on a low-spec Windows PC.
+
+- [ ] **13 · Full interface redesign** — Critical
+
+  Design the workspace around the completed tools. Include original branding, dashboard, splash screen, beginner and professional layouts, resizable and detachable panels, themes, accent colors, searchable commands, shortcuts, effect previews, full-screen editing, touch and multi-monitor support. Provide Urdu and English interfaces.
+
+  **Completion check** — Complete a recording, green-screen edit, audio adjustment, caption edit and export in both layouts. Check keyboard access, scaling, right-to-left text and a small laptop display.
+
+- [ ] **14 · Full audit and testing** — Critical
+
+  Review missing or broken workflows, redundant code, memory leaks, offline use, recovery, long recordings, large projects, sync, export quality and third-party notices. Keep explanations in documentation, omit explanatory comments in project code and retain required license notices.
+
+  **Completion check** — Publish Windows 10 and 11 test results for installation, upgrade, removal, data retention and representative hardware. Retest fixes and list unresolved issues and unsupported combinations.
+
+- [ ] **15 · Packaging and distribution** — Critical
+
+  Deliver the Windows installer and portable build first. Plan verified updates, optional effect and AI downloads, plugin management and versioning. Follow with Linux AppImage and DEB, Android APK, macOS DMG and iOS build preparation as each platform is validated.
+
+  **Completion check** — Install or launch each published package on its target platform. Verify checksums, signing status, release assets, required source archives, screenshots, user guides and known limitations. Keep earlier releases accessible.
+
+## Planning targets
+
+| Item | Studio 2.0 target |
+| --- | --- |
+| Effect presets | 230+ across ten categories |
+| Transition presets | 100+ |
+| Text animations | 100+ |
+| Sound assets | 300+ original or licensed for redistribution |
+| AI tools | 17, with optional model downloads |
+| Video | Up to 4K, with frame rates dependent on hardware |
+| Access | Offline editing, no subscription, no export watermark |
+| Estimated storage | 1–3 GB for the full app, plus 1–6 GB or more for optional AI models |
+
+Preset counts, storage and hardware capabilities are planning estimates. Report measured sizes and verified features for each release in the [release notes](https://github.com/drabkb786/shot-record/releases).
