@@ -1,0 +1,116 @@
+'use strict'
+const Studio = (() => {
+  const clamp = (n,a,b) => Math.min(b,Math.max(a,n))
+  const val = (n,def,a,b) => Number.isFinite(n) ? clamp(n,a,b) : def
+  const pick = (n,set) => set.includes(n) ? n : set[0]
+  const color = (n,def) => /^#[a-f0-9]{6}$/i.test(n) ? n : def
+  const id = () => crypto.randomUUID()
+  const rates = [30,24,25,50,60]
+  const sizes = [1080,720,1440,2160,480]
+  const ratios = ['16:9','9:16','1:1','4:3','4:5','21:9']
+  const speed = [1,0.25,0.5,0.75,1.25,1.5,2,3,4]
+  const filters = ['Original','Vivid','Cinema','Noir','Warm','Cool','Vintage']
+  const looks = {
+    Original:[1,1,1],Vivid:[1.03,1.12,1.38],Cinema:[0.95,1.22,.78],Noir:[1,1.18,0],
+    Warm:[1.06,1.04,1.16],Cool:[1,1.07,.88],Vintage:[1.08,.92,.75]
+  }
+  const blank = () => ({version:1,name:'Untitled project',clips:[],layers:[],markers:[],ratio:'16:9',
+    size:1080,fps:30,quality:'High',matte:'#101224',padding:0})
+  const span = c => (c.out-c.in)/c.speed
+  const duration = p => p.clips.reduce((s,c)=>s+span(c),0)
+  function sequence(p) {
+    let t=0
+    return p.clips.map(c=>{ const start=t; t+=span(c); return {c,start,end:t} })
+  }
+  function at(p,t) {
+    const list=sequence(p)
+    return list.find(x=>x.end>t+.000001) || list.at(-1)
+  }
+  const dimensions = (p,height=p.size) => {
+    const [x,y]=p.ratio.split(':').map(Number)
+    return x>=y ? [Math.round(height*x/y/2)*2,height] : [height,Math.round(height*y/x/2)*2]
+  }
+  function clip(a,c={}) {
+    if (!a || a.type==='audio') throw Error('A video or image is missing.')
+    const max=a.type==='image'?3600:a.duration
+    const begin=val(c.in,0,0,Math.max(0,max-.04))
+    return {id:c.id||id(),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
+      speed:pick(c.speed,speed),volume:val(c.volume,1,0,2),fade:val(c.fade,0,0,4),
+      fit:pick(c.fit,['Fit','Fill']),look:pick(c.look,filters),flip:!!c.flip,rotate:pick(c.rotate,[0,90,180,270]),
+      zoom:val(c.zoom,1,1,4),fx:val(c.fx,.5,0,1),fy:val(c.fy,.5,0,1),
+      light:val(c.light,1,.25,2),contrast:val(c.contrast,1,.25,2),sat:val(c.sat,1,0,2)}
+  }
+  function layer(type,start,opts={}) {
+    if (!['title','caption','music','pip','blur','cover','zoom'].includes(type)) throw Error('Unsupported layer')
+    return {id:opts.id||id(),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
+      asset:['music','pip'].includes(type)?opts.asset:null,offset:val(opts.offset,0,0,86400),
+      text:String(opts.text??'Your title').slice(0,640),color:color(opts.color,type==='cover'?'#161728':'#ffffff'),
+      x:val(opts.x,type==='pip'?.84:.5,0,1),y:val(opts.y,type==='pip'||type==='caption'?.82:.5,0,1),
+      w:val(opts.w,.26,.03,1),h:val(opts.h,.16,.03,1),size:val(opts.size,type==='caption'?5:8,1,24),
+      volume:val(opts.volume,type==='music'?.4:0,0,2),fade:val(opts.fade,type==='music'?.35:0,0,4),
+      box:opts.box!==false,opacity:val(opts.opacity,1,.1,1),zoom:val(opts.zoom,1.8,1.05,4)}
+  }
+  function clean(raw,assets) {
+    if(raw?.version!==1 || !Array.isArray(raw.clips)||!Array.isArray(raw.layers)||raw.clips.length>200||raw.layers.length>800)
+      throw Error('Invalid Studio project or unsupported version.')
+    const a=k=>assets.find(item=>item.id===k)
+    const p={...blank(),name:String(raw.name||'Untitled project').slice(0,90),fps:pick(raw.fps,rates),
+      size:pick(raw.size,sizes),ratio:pick(raw.ratio,ratios),quality:pick(raw.quality,['High','Compact','Master']),
+      matte:color(raw.matte,'#101224'),padding:val(raw.padding,0,0,.2)}
+    p.clips=raw.clips.map(c=>clip(a(c.asset),c))
+    p.layers=raw.layers.map(l=>{
+      const v=layer(l.type,l.start,l)
+      if(v.type==='pip'||v.type==='music'){
+        const media=a(l.asset)
+        if(!media || (v.type==='music'?!media.audio:media.type==='audio'))throw Error('The layer source is unavailable.')
+        if(media.type!=='image'){
+          v.offset=clamp(v.offset,0,Math.max(0,media.duration-.04))
+          v.len=Math.min(v.len,media.duration-v.offset)
+        }
+      }
+      return v
+    })
+    p.markers=(Array.isArray(raw.markers)?raw.markers:[]).filter(n=>Number.isFinite(n)&&n>=0&&n<=86400).slice(0,999)
+    const ids=new Set()
+    for(const row of [...p.clips,...p.layers]){
+      if(typeof row.id!=='string'||!/^[a-z0-9-]{1,64}$/i.test(row.id)||ids.has(row.id))throw Error('Invalid timeline item')
+      ids.add(row.id)
+    }
+    if(duration(p)>86400)throw Error('A timeline can be up to 24 hours.')
+    return p
+  }
+  function split(p,t) {
+    const part=at(p,t)
+    if(!part||t-part.start<.1||part.end-t<.1)throw Error('Move the playhead inside a clip to split it.')
+    const c=part.c,pos=c.in+(t-part.start)*c.speed
+    const right={...c,id:id(),in:pos}
+    c.out=pos
+    p.clips.splice(p.clips.indexOf(c)+1,0,right)
+    return right.id
+  }
+  const pad=(n,k=2)=>String(n).padStart(k,'0')
+  function clock(t,mode='time') {
+    const ms=Math.max(0,Math.round((t||0)*1000)),s=Math.floor(ms/1000)
+    const hh=pad(Math.floor(s/3600)),mm=pad(Math.floor(s/60)%60),ss=pad(s%60)
+    if(mode==='srt')return hh+':'+mm+':'+ss+','+pad(ms%1000,3)
+    return (s>=3600?hh+':':'')+mm+':'+ss+(mode==='short'?'':'.'+pad(Math.floor(ms%1000/10)))
+  }
+  function parseSrt(text) {
+    const time=(h,m,s,f)=>Number(h)*3600+Number(m)*60+Number(s)+Number(('0.'+f))
+    const items=[]
+    for(const block of text.replace(/\r/g,'').trim().split(/\n\s*\n/)){
+      const m=block.match(/(\d+):(\d{2}):(\d{2})[,.](\d+)\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d+)[^\n]*\n([\s\S]+)/)
+      if(!m)continue
+      const start=time(...m.slice(1,5)),end=time(...m.slice(5,9))
+      if(end>start)items.push(layer('caption',start,{text:m[9].trim(),len:end-start}))
+    }
+    if(!items.length)throw Error('No valid captions were found.')
+    return items
+  }
+  function srt(p){
+    return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
+      .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
+  }
+  return {id,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+})()
+if(typeof module!=='undefined')module.exports=Studio

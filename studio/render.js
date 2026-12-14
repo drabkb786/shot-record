@@ -1,0 +1,210 @@
+'use strict'
+const S=require('./model')
+const {spawn}=require('node:child_process')
+const fs=require('node:fs')
+const f=fs.promises
+const path=require('node:path')
+const {randomUUID}=require('node:crypto')
+const dec=n=>String(+n.toFixed(6))
+const even=n=>Math.max(2,2*Math.round(n/2))
+const mediaTypes=['mp4','mov','m4v','mkv','webm','avi','mp3','wav','aac','m4a','flac','ogg','opus','png','jpg','jpeg','webp','gif','bmp']
+const imageTypes=['png','jpg','jpeg','webp','bmp']
+const base=process.env.NODE_ENV==='test'&&!process.versions.electron?'':path.join(process.resourcesPath||__dirname,'media')
+function exe(name){return base?path.join(base,name+'.exe'):name}
+function run(tool,args,{signal,limit=8000000,onProgress,timeout=0}={}){
+  return new Promise((resolve,reject)=>{
+    if(signal?.aborted)return reject(Error('Cancelled'))
+    const proc=spawn(exe(tool),args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
+    const stop=()=>proc.kill()
+    signal?.addEventListener('abort',stop,{once:true})
+    let stderr='',size=0,stdout=[],timer,issue
+    const fail=text=>{issue=text;stop()}
+    if(timeout)timer=setTimeout(()=>fail('Media read timed out.'),timeout)
+    proc.on('error',err=>{issue=err.message})
+    proc.stderr.on('data',b=>{stderr=(stderr+b).slice(-1800)})
+    proc.stdout.on('data',b=>{
+      if(onProgress){
+        for(const m of String(b).matchAll(/out_time_us=(\d+)/g))onProgress(Number(m[1])/1e6)
+      } else {
+        size+=b.length
+        if(size>limit)fail('Media metadata is too large.')
+        else stdout.push(b)
+      }
+    })
+    proc.on('close',code=>{
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',stop)
+      if(signal?.aborted)return reject(Error('Export cancelled.'))
+      if(issue||code!==0)return reject(Error(issue||stderr.trim()||'Media operation failed.'))
+      resolve(Buffer.concat(stdout))
+    })
+  })
+}
+const common=['-hide_banner','-loglevel','error','-nostdin','-n']
+const input=['-protocol_whitelist','file','-threads','2']
+async function probe(file,signal){
+  const data=JSON.parse(await run('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','stream=codec_name,codec_type,width,height,duration:stream_disposition=attached_pic:format=duration','-of','json',file],{timeout:45000,signal}))
+  const video=data.streams?.find(s=>s.codec_type==='video'&&!s.disposition?.attached_pic)
+  const audio=data.streams?.find(s=>s.codec_type==='audio')
+  const still=imageTypes.includes(path.extname(file).slice(1).toLowerCase())
+  const duration=still?5:Number(data.format?.duration||video?.duration||audio?.duration)
+  if((!video&&!audio)||!Number.isFinite(duration)||duration<.04||duration>86400)throw Error('Cannot read this file or its duration.')
+  return {name:path.basename(file),type:video?(still?'image':'video'):'audio',duration,audio:!!audio,width:video?.width||0,
+    height:video?.height||0,codec:video?.codec_name||audio?.codec_name,audioCodec:audio?.codec_name||''}
+}
+async function inspect(file){
+  if(!mediaTypes.includes(path.extname(file).slice(1).toLowerCase())||file.toLowerCase().endsWith('.partial.mp4'))throw Error('Choose a finished media file.')
+  const info=await probe(file)
+  const asset={...info,id:randomUUID(),file}
+  if(info.type!=='audio'){
+    const png=await run('ffmpeg',[...common,...input,'-i',file,'-frames:v','1','-vf','scale=248:142:force_original_aspect_ratio=decrease','-c:v','png','-f','image2pipe','pipe:1'],{timeout:40000})
+    if(!png.length)throw Error('No readable image in '+info.name)
+    asset.thumb='data:image/png;base64,'+png.toString('base64')
+  }
+  if(info.audio&&info.duration<1800){
+    try{
+      const pcm=await run('ffmpeg',[...common,...input,'-i',file,'-vn','-ac','1','-ar','1000','-f','s16le','pipe:1'],{timeout:18000})
+      const count=Math.floor(pcm.length/2),step=Math.max(1,Math.floor(count/500))
+      asset.wave=[]
+      for(let i=0;i<count;i+=step){
+        let peak=0
+        for(let j=i;j<Math.min(i+step,count);j++)peak=Math.max(peak,Math.abs(pcm.readInt16LE(j*2)))
+        asset.wave.push(Math.round(Math.sqrt(peak/32768)*100))
+      }
+    }catch{}
+  }
+  return asset
+}
+function graph(project,assets,pictures,mode){
+  const p=S.clean(project,assets),total=S.duration(p),gif=mode==='gif',proxy=mode==='preview'
+  if(!total)throw Error('Add at least one video or image to the timeline.')
+  const [w,h]=S.dimensions(p,proxy?360:gif?Math.min(480,p.size):p.size)
+  const fps=proxy?24:gif?15:p.fps
+  const args=[...common,'-filter_complex_threads','3']
+  const nodes=[]
+  let count=0,inputNo=0
+  const add=(filter)=>{const label='n'+(++count);nodes.push(filter+'['+label+']');return '['+label+']'}
+  const source=(file,still,from,len)=>{
+    args.push(...input)
+    if(still)args.push('-loop','1','-framerate',String(fps))
+    else if(from>0)args.push('-ss',dec(from))
+    args.push('-t',dec(len+.1),'-i',file)
+    return inputNo++
+  }
+  const fade=(kind,len,duration,amount)=>{
+    const sec=Math.min(amount,len/2,duration/2)
+    return sec>0?`,${kind}fade=t=in:st=0:d=${dec(sec)},${kind}fade=t=out:st=${dec(len-sec)}:d=${dec(sec)}`:''
+  }
+  const audio=(idx,len,vol,rate,ramp)=>{
+    const pace=rate===.25?',atempo=0.5,atempo=0.5':rate===1?'':',atempo='+rate
+    const src=idx===null?'anullsrc=r=48000:cl=stereo,':`[${idx}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,`
+    return add(src+`asetpts=PTS-STARTPTS${pace},volume=${vol},apad,atrim=duration=${dec(len)}${fade('a',len,len,ramp)},asetpts=PTS-STARTPTS`)
+  }
+  const asset=id=>assets.find(a=>a.id===id)
+  const pairs=[]
+  for(const c of p.clips){
+    const a=asset(c.asset),len=S.span(c)
+    const idx=source(a.file,a.type==='image',c.in,c.out-c.in)
+    const bw=even(w*(1-2*p.padding)),bh=even(h*(1-2*p.padding))
+    const [light,contrast,sat]=S.looks[c.look]
+    let vf=`[${idx}:v:0]setpts=(PTS-STARTPTS)/${c.speed},fps=${fps}`
+    if(c.rotate)vf+=({90:',transpose=clock',180:',hflip,vflip',270:',transpose=cclock'})[c.rotate]
+    if(c.flip)vf+=',hflip'
+    if(c.zoom>1)vf+=`,crop=w='trunc(iw/${c.zoom}/2)*2':h='trunc(ih/${c.zoom}/2)*2':x='(iw-ow)*${c.fx}':y='(ih-oh)*${c.fy}'`
+    vf+=`,scale=${bw}:${bh}:force_original_aspect_ratio=${c.fit==='Fill'?'increase':'decrease'}:force_divisible_by=2,setsar=1`
+    if(c.fit==='Fill')vf+=`,crop=${bw}:${bh}`
+    vf+=',format=yuv420p'
+    if(c.look!=='Original'||c.light!==1||c.contrast!==1||c.sat!==1)vf+=`,eq=brightness=${dec(S.clamp(c.light*light-1,-1,1))}:contrast=${dec(c.contrast*contrast)}:saturation=${dec(S.clamp(c.sat*sat,0,3))}`
+    if(c.look==='Warm'||c.look==='Cool'||c.look==='Vintage'){
+      const r=c.look==='Cool'?-.1:.1
+      vf+=`,colorbalance=rm=${r}:bm=${-r},format=yuv420p`
+    }
+    vf+=`,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x${p.matte.slice(1)},tpad=stop_mode=clone:stop_duration=${dec(len)},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
+    pairs.push(add(vf+fade('',len,len,c.fade)))
+    if(!gif)pairs.push(audio(a.audio?idx:null,len,c.volume,c.speed,c.fade))
+  }
+  nodes.push(pairs.join('')+`concat=n=${p.clips.length}:v=1:a=${gif?0:1}[main]`+(gif?'':'[sound]'))
+  let video='[main]',tracks=['[sound]']
+  for(const l of p.layers){
+    if(l.start>=total)continue
+    const len=Math.min(l.len,total-l.start),at=dec(l.start),until=dec(l.start+len)
+    const on=`enable='gte(t,${at})*lt(t,${until})'`
+    const width=even(w*l.w),height=even(h*l.h)
+    const x=Math.round(S.clamp(w*l.x-width/2,0,w-width)),y=Math.round(S.clamp(h*l.y-height/2,0,h-height))
+    if(l.type==='cover'){
+      video=add(`${video}drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=0x${l.color.slice(1)}@${l.opacity}:t=fill:${on}`)
+    } else if(l.type==='blur'||l.type==='zoom'){
+      const z=l.type==='zoom',b='b'+count,c='c'+count
+      const cw=z?even(w/l.zoom):width,ch=z?even(h/l.zoom):height
+      const left=z?Math.round(S.clamp(w*l.x-cw/2,0,w-cw)):x,top=z?Math.round(S.clamp(h*l.y-ch/2,0,h-ch)):y
+      nodes.push(`${video}split[${b}][${c}]`)
+      const patch=add(`[${c}]crop=${cw}:${ch}:${left}:${top},`+(z?`scale=${w}:${h}`:`boxblur=${Math.max(1,Math.min(18,Math.floor(Math.min(cw,ch)/4)))}:3`))
+      video=add(`[${b}]${patch}overlay=${z?0:left}:${z?0:top}:${on}`)
+    } else if(l.type==='pip'||l.type==='music'){
+      const a=asset(l.asset)
+      if(gif&&l.type==='music')continue
+      const idx=source(a.file,a.type==='image',l.offset,len)
+      if(l.type==='pip'){
+        const overlay=add(`[${idx}:v:0]scale=${width}:-2,setsar=1,format=yuva420p,colorchannelmixer=aa=${l.opacity},setpts=PTS-STARTPTS+${at}/TB`)
+        video=add(`${video}${overlay}overlay=x='max(0,min(W-w,W*${l.x}-w/2))':y='max(0,min(H-h,H*${l.y}-h/2))':eof_action=pass:repeatlast=0:${on}`)
+      }
+      if(!gif&&a.audio&&l.volume>0){
+        const stream=audio(idx,len,l.volume,1,l.fade)
+        tracks.push(add(`${stream}adelay=${Math.round(l.start*1000)}:all=1`))
+      }
+    } else {
+      const file=pictures[l.id]
+      if(!file)throw Error('Title could not be rendered.')
+      const idx=inputNo++
+      args.push(...input,'-i',file)
+      const title=add(`[${idx}:v:0]scale=${w}:${h},format=rgba`)
+      video=add(`${video}${title}overlay=0:0:${on}`)
+    }
+  }
+  if(gif){
+    nodes.push(video+'split[ga][gb]')
+    nodes.push('[ga]palettegen=stats_mode=diff[pal]')
+    nodes.push('[gb][pal]paletteuse=dither=bayer[final]')
+  }else{
+    nodes.push(video+'format=yuv420p[final]')
+    nodes.push(tracks.join('')+(tracks.length>1?`amix=inputs=${tracks.length}:duration=first:normalize=0,`:'')+`alimiter=limit=0.96:level=0:latency=1,atrim=duration=${dec(total)}[mix]`)
+  }
+  if(args.join(' ').length>28000)throw Error('Too many long file paths for a Windows command. Export a shorter sequence first.')
+  const encoding=gif?['-loop','0']:['-map','[mix]','-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
+  return {args,filters:nodes.join(';\n'),encoding,w,h,fps,total}
+}
+async function render(p,assets,pictures,mode,dest,signal,progress){
+  const work=await f.mkdtemp(path.join(require('node:os').tmpdir(),'noway-edit-'))
+  const tmp=path.join(path.dirname(dest),'.'+randomUUID()+path.extname(dest))
+  try{
+    const files={}
+    for(const l of p.layers){
+      if(!['caption','title'].includes(l.type))continue
+      if(!/^[a-z0-9-]{1,64}$/i.test(l.id))throw Error('Invalid title')
+      const png=Buffer.from(pictures[l.id]||'','base64')
+      if(png.length>16000000||png.readUInt32BE(0)!==0x89504e47)throw Error('Invalid title image')
+      files[l.id]=path.join(work,l.id+'.png')
+      await f.writeFile(files[l.id],png)
+    }
+    const spec=graph(p,assets,files,mode)
+    const script=path.join(work,'render.txt')
+    await f.writeFile(script,spec.filters)
+    await run('ffmpeg',[...spec.args,'-/filter_complex',script,'-map','[final]',...spec.encoding,'-t',dec(spec.total),'-progress','pipe:1',tmp],
+      {signal,onProgress:seconds=>progress(Math.min(98,Math.round(98*seconds/spec.total)))})
+    const check=await probe(tmp,signal)
+    if(check.width!==spec.w||check.height!==spec.h||Math.abs(check.duration-spec.total)>.25+Math.min(1,p.clips.length/spec.fps)||
+       (mode!=='gif'&&(!check.audio||check.codec!=='h264'||check.audioCodec!=='aac')))throw Error('The rendered streams did not match the requested output.')
+    await run('ffmpeg',[...common,'-xerror',...input,'-i',tmp,'-frames:v','1','-f','null','-'],{signal,timeout:45000})
+    if(signal?.aborted)throw Error('Export cancelled.')
+    try{ await f.link(tmp,dest) }catch(e){
+      if(e.code==='EEXIST')throw Error('That file already exists. Use a new name.')
+      await f.copyFile(tmp,dest,fs.constants.COPYFILE_EXCL)
+    }
+    progress(100)
+    return check
+  }finally{
+    await f.rm(tmp,{force:true}).catch(()=>{})
+    await f.rm(work,{recursive:true,force:true}).catch(()=>{})
+  }
+}
+module.exports={mediaTypes,probe,inspect,graph,render,run}
