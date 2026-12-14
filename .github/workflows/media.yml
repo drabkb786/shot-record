@@ -1,0 +1,44 @@
+name: Studio media engine
+on:
+  push:
+    branches: [main]
+    paths: ['tools/media/**', '.github/workflows/media.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Windows cross compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nasm pkg-config
+      - name: Check out exact sources and archive them before compilation
+        working-directory: tools/media
+        run: |
+          fetch() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth=1 "https://github.com/$2.git" "$3"
+            git -C "$1" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$1" rev-parse HEAD)" = "$3"
+          }
+          fetch ffmpeg FFmpeg/FFmpeg b591b1fc0f69af869a2462963b96ef8aeeb456b6
+          fetch x264 mirror/x264 c24e06c2e184345ceb33eb20a15d1024d9fd3497
+          fetch zlib madler/zlib da607da739fa6047df13e66a2af6b8bec7c2a498
+          mkdir -p out
+          tar --exclude='.git' -czf out/NowayShot-Media-Source.tar.gz ffmpeg x264 zlib build.sh README.md
+      - name: Compile FFmpeg with H.264 and AAC
+        working-directory: tools/media
+        run: bash build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Studio-media-x64
+          path: tools/media/out/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 90
