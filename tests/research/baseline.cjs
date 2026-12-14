@@ -102,12 +102,21 @@ function features(){
   report.key={green:alpha(8,8),subject:alpha(40,40)}
   assert.ok(report.key.green<10&&report.key.subject>245)
   function rms(hz,on){
-    const bytes=ff('-f','lavfi','-i','sine=sample_rate=48000:duration=1:frequency='+hz,'-af',on?'equalizer=f=1000:t=q:w=2:g=6':'anull','-ac','1','-f','s16le','pipe:1')
+    const bytes=ff('-f','lavfi','-i','sine=sample_rate=48000:duration=1:frequency='+hz,'-af',typeof on==='string'?on:on?'equalizer=f=1000:t=q:w=2:g=6':'anull','-ac','1','-f','s16le','pipe:1')
     let sum=0
     for(let j=9600;j<bytes.length;j+=2)sum+=bytes.readInt16LE(j)**2
     return Math.sqrt(sum/((bytes.length-9600)/2))
   }
   report.equalizerDB=[100,1000,8000].map(hz=>({hz,gain:+(20*Math.log10(rms(hz,true)/rms(hz,false))).toFixed(3)}))
+  const octaves=[31.5,63,125,250,500,1000,2000,4000,8000,16000]
+  const thirds=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000]
+  report.banks=[octaves,thirds].map(centers=>{
+    const q=centers.length===10?1.4:4.32
+    const filters=centers.map(f=>'equalizer=f='+f+':t=q:w='+q+':g='+(f===1000?6:0)).join(',')
+    const response=[100,1000,8000].map(hz=>+(20*Math.log10(rms(hz,filters)/rms(hz,false))).toFixed(3))
+    assert.ok(response[0]<.3&&response[2]<.3&&Math.abs(response[1]-6)<.2)
+    return {bands:centers.length,q,response}
+  })
   assert.ok(Math.abs(report.equalizerDB[1].gain-6)<.2)
   assert.ok(report.equalizerDB[0].gain<.3&&report.equalizerDB[2].gain<.3)
 }

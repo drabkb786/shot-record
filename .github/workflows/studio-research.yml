@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "tests/research/baseline.cjs"
+      - "tests/research/*.cjs"
       - ".github/workflows/studio-research.yml"
   workflow_dispatch:
 permissions:
@@ -29,10 +29,12 @@ jobs:
           if ((Get-Command ffmpeg.exe).Source -ne "$PWD\build\media\ffmpeg.exe" -or (Get-Command ffprobe.exe).Source -ne "$PWD\build\media\ffprobe.exe") { throw "Unverified media path" }
           node tests/research/baseline.cjs windows-observed.json
           if ($LASTEXITCODE) { throw "Research probes failed" }
+          node tests/research/cadence.cjs windows-cadence.json
+          if ($LASTEXITCODE) { throw "Cadence comparison failed" }
           node tests/studio/render.test.js
           if ($LASTEXITCODE) { throw "Editing regression failed" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Studio-research-results
-          path: windows-observed.json
+          path: windows-*.json
           if-no-files-found: error
