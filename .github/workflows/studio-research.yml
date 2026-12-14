@@ -1,0 +1,38 @@
+name: Studio 2.0 research baseline
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/research/baseline.cjs"
+      - ".github/workflows/studio-research.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Load the verified Studio 1.0 beta media tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.0-beta.1 -R drabkb786/shot-record --pattern Studio-media-x64.zip -O engine.zip
+          if ($LASTEXITCODE -or (Get-FileHash engine.zip).Hash -ne "57ace17fb56237bc2ffc5763eca3224fcaf9b007ba55d4b85533b86bc754cb9f") { throw "Archive verification failed" }
+          Expand-Archive engine.zip build/media
+      - name: Measure project limits, frame timing, keying and equalization
+        run: |
+          $env:PATH = "$PWD\build\media;$env:PATH"
+          if ((Get-Command ffmpeg.exe).Source -ne "$PWD\build\media\ffmpeg.exe" -or (Get-Command ffprobe.exe).Source -ne "$PWD\build\media\ffprobe.exe") { throw "Unverified media path" }
+          node tests/research/baseline.cjs windows-observed.json
+          if ($LASTEXITCODE) { throw "Research probes failed" }
+          node tests/studio/render.test.js
+          if ($LASTEXITCODE) { throw "Editing regression failed" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Studio-research-results
+          path: windows-observed.json
+          if-no-files-found: error
