@@ -1,0 +1,60 @@
+name: Publish verified Studio beta
+on:
+  push:
+    branches: [main]
+    paths: ['docs/studio/v1.0.0-beta.1.md']
+permissions:
+  contents: read
+concurrency:
+  group: studio-1-0-0-beta-1
+jobs:
+  release:
+    if: github.repository == 'drabkb786/shot-record' && github.event.before == 'fd24710b0a287617f905b27d81e38b9ff4a55c70'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify the Windows run and both archive digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = fd24710b0a287617f905b27d81e38b9ff4a55c70
+          git diff --exit-code HEAD^ HEAD -- . ':!docs/studio' ':!README.md' ':!.github/workflows/publish-studio.yml'
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/49299240154" | jq -e '.conclusion == "success" and .head_sha == "fd24710b0a287617f905b27d81e38b9ff4a55c70" and .path == ".github/workflows/windows.yml"'
+          gh api "$repo/actions/runs/49296589331" | jq -e '.conclusion == "success" and .head_sha == "0b4c5e40ccd15be6d0ba1aa14f0caead28f790d3"'
+          gh api "$repo/actions/artifacts/16757571869/zip" > windows.zip
+          echo "40dd53c7eb3e918b554b924ca4940c9a63abf354aafc3ea9b88555623c636d30  windows.zip" | sha256sum -c -
+          unzip -q windows.zip -d dist
+          cd dist
+          sed -i 's/\r$//' SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          echo "76fef8762c1af8f2a6f49877b97be5e13ae86a46ac24e964db3d47ee740295eb  NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe" | sha256sum -c -
+          gh api "$repo/actions/artifacts/16757045536/zip" > Studio-media-x64.zip
+          echo "57ace17fb56237bc2ffc5763eca3224fcaf9b007ba55d4b85533b86bc754cb9f  Studio-media-x64.zip" | sha256sum -c -
+          unzip -p Studio-media-x64.zip NowayShot-Media-Source.tar.gz | cmp - NowayShot-Media-Source.tar.gz
+          sha256sum Studio-media-x64.zip >> SHA256SUMS.txt
+      - name: Publish the tested installer with corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.0.0-beta.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "This version already exists"
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Noway Shot Studio 1.0.0 Beta 1 for Windows" \
+            --draft --prerelease --notes-file docs/studio/v1.0.0-beta.1.md \
+            dist/NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe dist/SHA256SUMS.txt \
+            dist/NowayShot-Media-Source.tar.gz dist/Studio-media-x64.zip dist/Studio-Editor.png dist/Studio-Welcome.png
+          gh release view "$tag" --json assets,isDraft | jq -e '.isDraft and (.assets | length == 6) and all(.assets[]; .state == "uploaded")'
+          gh release edit "$tag" --draft=false --prerelease
+          gh release view "$tag" --json url,isDraft,isPrerelease,assets

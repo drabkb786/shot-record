@@ -1,41 +1,42 @@
-# Noway Shot
+# Noway Shot Studio
 
-Noway Shot is a local screen recorder for tutorials, demos and walkthroughs. Windows is the main platform. The Windows editor lets you choose a focus point, zoom on clicks, highlight the cursor, add timed captions, blur a selected area and export several projects in one batch.
+Record a screen, window or selected area, then cut a tutorial, add narration and export it on the same Windows PC. Studio works locally. One setup installs the timeline editor, native recorder, classic editor and media tools.
 
-**Windows 0.6.0 · Linux, Android and Apple 0.5.0 · Preview**
+**[Download the complete Windows x64 setup](https://github.com/drabkb786/shot-record/releases/download/v1.0.0-beta.1/NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe)** · [Release files and checksums](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) · [Studio guide](docs/studio/README.md)
 
-[Windows recording check](docs/phase-6/README.md) · [0.5.0 platform and upgrade guide](docs/phase-5/README.md) · [Editing guide](docs/phase-4/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
+**Windows 1.0.0 Beta 1** is an unsigned preview for 64-bit Windows 10 version 1903 or later and Windows 11. The recorder uses .NET Framework 4.8 and Media Foundation. N editions may need the Media Feature Pack. Windows may show an unknown publisher warning. Keep a backup of important projects.
+
+![Studio timeline with an imported clip, title and music](https://github.com/drabkb786/shot-record/releases/download/v1.0.0-beta.1/Studio-Editor.png)
+
+## Make a video
+
+1. Open **Noway Shot Studio**. Select **Record screen** or drag local videos, images and music into Media.
+2. In the recorder choose a source. Microphone, system sound, webcam and click tracking are optional. **Separate track** keeps your webcam video movable. Start or stop with **Ctrl+Shift+F9**. Pause or resume with **Ctrl+Shift+F10**.
+3. Stop to bring the recording into Studio. Press **S** to split at the playhead, drag clip edges to trim, drag clips to reorder and select a later clip for **Transition in**. Use **Space** to play or pause.
+4. Use **Text** for titles or SRT subtitles, **Audio** for music and voiceover and **Effects** for zoom, blur or a solid cover. Drag the selected layer in the preview to move it.
+5. **Save** keeps a reversible edit in a `.nshot` project. Keep all original media files. **Render preview** checks the mix and effects. **Export** makes a separate MP4 or animated GIF.
 
 ## Builds
 
 | Platform | Package | Scope |
 | --- | --- | --- |
-| Windows x64 | [Installer and portable EXE](https://github.com/drabkb786/shot-record/actions/runs/49150052585/artifacts/16691457784) | Eight-second setup test, recorder, webcam, editor, recovery and batch export |
+| Windows x64 | [Full Studio installer](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) | Recorder, multitrack timeline, transitions, audio processing, subtitles, MP4 and GIF |
 | Linux X11 | [Debian package](https://github.com/drabkb786/shot-record/actions/runs/49145423760/artifacts/16689551468) | Desktop, selected area, optional audio input and partial video recovery |
 | Android 9+ | [Preview APK](https://github.com/drabkb786/shot-record/actions/runs/49144847782/artifacts/16689028581) | Screen capture, pause, resume and optional microphone |
 | macOS 15+ | [Universal Mac app](https://github.com/drabkb786/shot-record/actions/runs/49143949062/artifacts/16688279404) | Main display and optional system audio |
 | iOS and iPadOS 16+ | [Xcode project and unsigned app](https://github.com/drabkb786/shot-record/actions/runs/49143949062/artifacts/16689052473) | ReplayKit broadcast extension, video only. Apple provisioning required |
 
-Sign in to GitHub to download an Actions artifact and extract the ZIP. Artifacts expire. Windows previews are unsigned. The Android APK uses a new temporary key. Back up videos before removing a previous preview. The Mac app is ad hoc signed. See the [build instructions](docs/phase-4/README.md#build-from-source) and [Windows hashes](docs/phase-6/SHA256SUMS.txt) or [0.5.0 hashes](docs/phase-5/SHA256SUMS.txt).
+The other platforms remain at preview 0.5.0. Their Actions links require GitHub sign-in and expire. The Android APK uses a temporary signing key. Back up recordings before removing an older build. The Mac preview is ad hoc signed.
 
 ## Check your Windows recording
 
 Select your screen, window or area and turn on the inputs you want. Open **Test setup** and select **Start 8-second test**. Speak, play a sound and move on camera if those inputs are enabled. The test stops automatically. The app checks the actual MP4, individual audio sources and webcam updates. Use **Play test** to review it and **Delete test** to remove it. Clips stay under **Setup tests** in the recording folder until deleted.
 
-## What changed in 0.5.0
+## Existing projects
 
-Windows stops when the selected window closes or is minimized. The editor skips unnecessary frame conversions, avoids duplicate batch jobs and protects existing video and project names. Linux can recover unfinished recordings. Android can capture your voice when you opt in. Apple builds check saved video samples and support local playback.
+Open **Media → Recorder & classic editor** to edit `.nowayshot` projects, recover interrupted takes and run batch exports. To reuse a recording in Studio, import its MP4. To keep edits from the classic editor, export them there first.
 
-## First Windows recording
-
-1. Use Windows 10 version 1903 or later or Windows 11 x64 with .NET Framework 4.8 and Media Foundation. On N editions, the Media Feature Pack may be needed.
-2. Choose **NowayShot-Setup-x64.exe** for a per-user install or run **NowayShot.exe** directly. These are unsigned preview builds.
-3. Pick a screen, window or rectangular area. Check the frame with **Live preview** and select a frame rate. Microphone and PC audio start off. PC audio includes sound from other applications.
-4. Enable **Webcam** to record the camera in one corner. Enable **Track cursor for auto zoom** to save pointer positions and left clicks in the local project. Both start off.
-5. Use **Ctrl+Shift+F9** to start or stop and **Ctrl+Shift+F10** to pause or resume. The on-screen buttons work without shortcuts. Minimize the recorder to keep its controls out of a full-screen take.
-6. After the file has been checked, select **Play** or **Edit**. In the editor, set the start and end, add effects, save the project and choose **Export MP4** to create a separate video. **Folder** opens the destination, which defaults to Videos → Noway Shot.
-
-The preview records H.264 MP4 at 15, 30 or 60 fps, subject to the PC's capabilities. The app checks free space and verifies the first frames before naming a recording complete. Use **Open project** to resume editing and **Recover** to try to salvage an interrupted recording. Recovery needs intact metadata and at least one complete video fragment.
+[Windows build and limitations](docs/studio/README.md) · [Previous Windows recorder](docs/phase-6/README.md) · [Other platforms](docs/phase-5/README.md) · [Capture and recovery](docs/phase-3/README.md) · [Source review](docs/phase-1/README.md) · [Notices](NOTICE.txt)
 
 ## Five phases and follow-up
 
