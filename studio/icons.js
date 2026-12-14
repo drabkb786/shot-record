@@ -1,0 +1,36 @@
+'use strict'
+const symbols={
+  new:'M6 3h8l4 4v14H6z M12 9v8 M8 13h8',
+  folder:'M2 6h8l2 2h10v11H2z M2 6V4h7l2 2',
+  save:'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 20v-7h10v7',
+  copy:'M8 8h13v13H8z M4 16H3V3h13v1',
+  export:'M12 15V3 M7 8l5-5 5 5 M4 13v7h16v-7',
+  media:'M3 4h18v16H3z M3 17l5-5 4 4 4-6 5 6 M7 8h1',
+  text:'M4 7V4h16v3 M12 4v16 M8 20h8',
+  music:'M9 17V5l11-2v12 M9 17a3.5 3.5 0 1 1-3-3h3 M20 15a3.5 3.5 0 1 1-3-3h3',
+  fx:'M10 4l2.3 6L18 12l-5.7 2L10 20l-2-6-6-2 6-2z M19 2v5 M16.5 4.5h5 M20 17v4 M18 19h4',
+  frame:'M9 4H3v5 M15 4h6v5 M3 15v5h6 M21 15v5h-6 M8 9h8v6H8z',
+  eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  movie:'M3 7h13v12H3z M16 11l5-3v10l-5-3z',
+  plus:'M5 12h14 M12 5v14',minus:'M5 12h14',
+  start:'M5 5v14 M18 5L8 12l10 7Z',end:'M19 5v14 M6 5l10 7-10 7z',
+  back:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',
+  play:'M7 4v16l13-8z',pause:'M8 5v14 M16 5v14',
+  volume:'M3 9h5l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14',
+  silent:'M3 9h5l5-5v16l-5-5H3z M17 9l5 6 M22 9l-5 6',
+  full:'M9 3H3v6 M15 3h6v6 M3 15v6h6 M21 15v6h-6',
+  sliders:'M3 7h9 M16 7h5 M14 5v4 M3 17h4 M11 17h10 M9 15v4',
+  undo:'M4 10h10a6 6 0 0 1 0 12 M4 10l5-5 M4 10l5 5',
+  redo:'M20 10H10a6 6 0 0 0 0 12 M20 10l-5-5 M20 10l-5 5',
+  cut:'M21 4L8 15 M8 9l13 11 M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  in:'M9 4H5v16h4 M10 12h11 M14 8l-4 4 4 4',
+  out:'M15 4h4v16h-4 M3 12h11 M10 8l4 4-4 4',
+  delete:'M3 6h18 M6 7l1 14h10l1-14 M9 5V3h6v2 M10 10v7 M14 10v7',
+  flag:'M5 22V4q4-2 8 0t7 0v10q-4 2-7 0t-8 0',
+  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4',
+  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 1-1 2 M12 17h.1',
+  close:'M6 6l12 12M18 6L6 18',pip:'M2 4h20v16H2Z M11 11h8v6h-8z',
+  chevron:'M7 10l5 5 5-5',check:'M4 12l5 5L20 6',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6 M6 10h8 M10 6v8'
+}
+function icon(name){return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[name]||symbols.plus}"/></svg>`}
+for(const el of document.querySelectorAll('[data-icon]'))el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon))

@@ -1,7 +1,7 @@
 <Window x:Class="NowayShot.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Noway Shot" Width="966" Height="730" MinWidth="778" MinHeight="440"
+        Title="Noway Shot" Width="966" Height="774" MinWidth="778" MinHeight="440"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
         Foreground="{StaticResource Ink}" Background="#F4F5FA">
@@ -74,6 +74,7 @@
                                 </StackPanel>
                             </Button>
                         </DockPanel>
+                        <TextBlock x:Name="StudioHint" Visibility="Collapsed" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" Text="Your take opens in Studio after you stop." Foreground="#5344BF" Margin="0,10,0,0"/>
                         <TextBlock x:Name="Hint" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,11,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
                 </Grid>
@@ -94,7 +95,7 @@
                             <ComboBox x:Name="Targets" SelectionChanged="Selection" AutomationProperties.Name="Capture target"/>
                         </DockPanel>
                         <Button x:Name="AreaButton" Margin="0,8,0,0" Visibility="Collapsed" Background="#EDEBFF" Foreground="#443FB8" Click="PickArea" Content="Select area"/>
-                        <DockPanel Margin="0,12,0,14">
+                        <DockPanel Margin="0,6,0,7">
                             <ComboBox x:Name="Rate" DockPanel.Dock="Right" Width="110" SelectedIndex="1" AutomationProperties.Name="Frame rate">
                                 <ComboBoxItem Content="15 fps" Tag="15"/>
                                 <ComboBoxItem Content="30 fps" Tag="30"/>
@@ -116,6 +117,8 @@
                             </ComboBox>
                             <CheckBox x:Name="Camera" Content="Webcam" ToolTip="Include the default camera in the original recording."/>
                         </DockPanel>
+                        <CheckBox x:Name="Countdown" Content="3 second countdown"/>
+                        <CheckBox x:Name="MinimizeOnStart" Content="Minimize when recording starts"/>
                         <CheckBox x:Name="TrackCursor" Content="Track cursor for auto zoom" ToolTip="Save cursor positions and left clicks within the capture in the local project." Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>

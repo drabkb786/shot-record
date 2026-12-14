@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "studio/**"
+      - "tests/studio/**"
       - "engine/**"
       - "tests/Windows/**"
       - "tools/windows/**"
@@ -12,10 +14,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -42,6 +45,10 @@ jobs:
             if (!$rejected -or (Test-Path build/package)) { throw "Unexpected unsigned fallback" }
           }
           Write-Host "PASS Missing signing keys cannot produce a release"
+      - name: Verify and extract media engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/windows/FetchMedia.ps1
       - name: Build Windows app and installer
         run: ./tools/windows/Package.ps1
       - name: Test Windows launch
@@ -71,37 +78,46 @@ jobs:
               if (!$app.WaitForExit(10000)) { $app.Kill(); throw "App failed to close" }
             }
           }
-      - name: Check out previous 0.5.0 installer sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: 4cff5a18888d5b154ac36c6531ad46b0b26a171c
-          path: build/previous
-      - name: Build and install version 0.5.0
-        working-directory: build/previous
+      - name: Install the previous 0.6.0 package
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cmake -S engine/windows -B build/native -A x64
-          if ($LASTEXITCODE) { throw "Could not configure previous engine" }
-          cmake --build build/native --config Release --parallel 4
-          if ($LASTEXITCODE) { throw "Could not build previous engine" }
-          ./tools/windows/Package.ps1
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16691457784/zip" > build/previous.zip
+          if (!$LASTEXITCODE) {
+            if ((Get-FileHash build/previous.zip).Hash -ne "0ed98bb158fc32f515fd47e06cd4631ff383705992358be902c5391ce6e4c07f") { throw "Previous package mismatch" }
+            Expand-Archive build/previous.zip build/previous
+            $installer = ".\build\previous\NowayShot-Setup-x64.exe"
+            if ((Get-FileHash $installer).Hash -ne "8540bf149ac83f7afc685fb4b92fc3f9f775775a993843df98ae68e282e03f74") { throw "Unexpected previous installer" }
+          } else {
+            gh repo clone $env:GITHUB_REPOSITORY build/previous
+            Push-Location build/previous
+            git checkout --detach 2df6b6fd8ffc19842dc6fdfc2b522c0751ca5446
+            if ($LASTEXITCODE) { throw "Could not check out previous version" }
+            cmake -S engine/windows -B build/native -A x64
+            cmake --build build/native --config Release --parallel 4
+            ./tools/windows/Package.ps1
+            Pop-Location
+            $installer = ".\build\previous\build\package\NowayShot-Setup-x64.exe"
+          }
           $target = Join-Path $env:RUNNER_TEMP "Noway QA"
-          $old = Start-Process .\build\package\NowayShot-Setup-x64.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$target""" -Wait -PassThru
-          if ($old.ExitCode -ne 0 -or (Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.5.0.0") { throw "Previous version not installed" }
+          $old = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$target""" -Wait -PassThru
+          if ($old.ExitCode -ne 0 -or (Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.6.0.0") { throw "Previous version not installed" }
           Set-Content "$target\Upgrade.nowayshot" "retain"
       - name: Test per-user setup upgrade and removal
         run: |
           $target = Join-Path $env:RUNNER_TEMP "Noway QA"
           $setup = Start-Process .\build\package\NowayShot-Setup-x64.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Installer failed" }
-          if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.6.0.0") { throw "Version mismatch" }
+          if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "1.0.0.0") { throw "Version mismatch" }
           if ((Get-Content "$target\Upgrade.nowayshot") -ne "retain") { throw "Existing project lost" }
           if ((Get-FileHash "$target\NOTICE.txt").Hash -ne (Get-FileHash "NOTICE.txt").Hash) { throw "License notice mismatch" }
-          Write-Host "PASS Upgrade from 0.5.0, project retention and notices"
+          Write-Host "PASS Upgrade from 0.6.0, project retention and notices"
           $installed = (Get-FileHash "$target\NowayShot.exe").Hash
           if ($installed -ne (Get-FileHash ".\build\package\NowayShot.exe").Hash) { throw "Installed file mismatch" }
+          if (!(Test-Path "$target\NowayShotStudio.exe")) { throw "Missing Studio" }
+          ./tests/studio/Run.ps1 -Installed $target
           $remove = Start-Process "$target\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
-          if ($remove.ExitCode -ne 0 -or (Test-Path "$target\NowayShot.exe")) { throw "Uninstall failed" }
+          if ($remove.ExitCode -ne 0 -or (Test-Path "$target\NowayShot.exe") -or (Test-Path "$target\NowayShotStudio.exe")) { throw "Uninstall failed" }
           if ((Get-Content "$target\Upgrade.nowayshot") -ne "retain") { throw "Uninstall removed an existing project" }
       - name: Record test window and decode MP4
         timeout-minutes: 3
@@ -110,9 +126,32 @@ jobs:
         if: ${{ !cancelled() && hashFiles('build/Sample.mp4') != '' }}
         timeout-minutes: 3
         run: ./tests/Windows/bin/Release/net48/NowayShot.Tests.exe build/Sample.mp4
+      - name: Inspect editor layout
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Studio-UI
+          path: |
+            ${{ runner.temp }}/NowayUI/*.png
+            !${{ runner.temp }}/NowayUI/Take.png
+          if-no-files-found: ignore
+      - name: Collect tested setup, preview and corresponding source
+        run: |
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item build/package/NowayShot-Setup-x64.exe release/NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe
+          Copy-Item build/media/NowayShot-Media-Source.tar.gz release/
+          Copy-Item "$env:RUNNER_TEMP\NowayUI\Editor.png" release/Studio-Editor.png
+          Copy-Item "$env:RUNNER_TEMP\NowayUI\Welcome.png" release/Studio-Welcome.png
+          Get-ChildItem release -File | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content -Encoding ascii build/SHA256SUMS.txt
+          Copy-Item build/SHA256SUMS.txt release/
+          Get-Content release/SHA256SUMS.txt
+          Get-ChildItem release
       - name: Save Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: NowayShot-Windows-x64
-          path: build/package/
+          name: NowayShot-Studio-Windows-x64
+          path: release/
+          compression-level: 0
           if-no-files-found: error

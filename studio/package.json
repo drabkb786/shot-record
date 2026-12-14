@@ -1,0 +1,7 @@
+{
+  "name": "noway-shot-studio",
+  "productName": "Noway Shot Studio",
+  "version": "1.0.0-beta.1",
+  "description": "Local screen capture and timeline editing",
+  "main": "main.js"
+}

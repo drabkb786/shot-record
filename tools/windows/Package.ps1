@@ -59,8 +59,14 @@ try {
             throw "Embedded capture helper mismatch"
         }
     } finally { if ($stream) { $stream.Dispose() } }
-    if ($signing) { Set-NowaySignature $app }
-    & $compiler "/Qp" "/DPackagePath=$((Resolve-Path $package).Path)" "$PSScriptRoot\Setup.iss"
+    $bundle = Join-Path $package "Studio"
+    if (Test-Path $bundle) { $bundle = Join-Path $package "Studio-$([Guid]::NewGuid().ToString('N'))" }
+    & "$PSScriptRoot\Studio.ps1" -Destination $bundle
+    if ($signing) {
+        Set-NowaySignature $app
+        Set-NowaySignature "$bundle\NowayShotStudio.exe"
+    }
+    & $compiler "/Qp" "/DPackagePath=$((Resolve-Path $package).Path)" "/DStudioPath=$((Resolve-Path $bundle).Path)" "$PSScriptRoot\Setup.iss"
     if ($LASTEXITCODE -ne 0) { throw "Setup compilation failed" }
     if ($signing) { Set-NowaySignature "$package\NowayShot-Setup-x64.exe" }
     Get-ChildItem "$package\*.exe" | ForEach-Object {

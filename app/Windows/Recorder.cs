@@ -122,6 +122,8 @@ namespace NowayShot
         public bool Paused { get; private set; }
         public bool Stopping => stopping;
         public string Partial { get; private set; }
+        public string CameraFile { get; private set; }
+        public string CameraError { get; private set; }
 
         private void Send(string command)
         {
@@ -201,7 +203,8 @@ namespace NowayShot
             Partial = Path.Combine(folder, name + ".partial.mp4");
             string engine = await Task.Run(Engine.Prepare);
             if (stopping) throw new OperationCanceledException();
-            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera, setupTest);
+            string webcam = camera == 4 && !setupTest ? Path.Combine(folder, name + " Camera.partial.mp4") : "";
+            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera == 4 ? 0 : camera, setupTest, webcam);
             string args = Media.QuoteForCapture(request) + " " + Media.Quote(Partial);
             using (var child = Engine.Start(engine, args))
             {
@@ -240,6 +243,17 @@ namespace NowayShot
             }
             await Engine.Verify(engine, Partial);
             File.Move(Partial, final);
+            if (webcam.Length > 0)
+            {
+                try
+                {
+                    await Engine.Verify(engine, webcam);
+                    var output = Path.Combine(folder, name + " Camera.mp4");
+                    File.Move(webcam, output);
+                    CameraFile = output;
+                }
+                catch (Exception ex) { CameraError = "Screen video saved. Separate camera could not be verified. " + ex.Message; }
+            }
             return final;
         }
     }

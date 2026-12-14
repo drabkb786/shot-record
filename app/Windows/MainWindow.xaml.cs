@@ -26,6 +26,9 @@ namespace NowayShot
         private string lastVideo;
         private string shortcuts;
         private bool closeAfter;
+        private bool counting;
+        private string studioSession;
+        private bool inStudio => studioSession != null;
         private bool pendingPause;
         private bool lowSpace;
         private int diskInterval;
@@ -33,6 +36,20 @@ namespace NowayShot
         public MainWindow()
         {
             InitializeComponent();
+            string token = Environment.GetEnvironmentVariable("NOWAY_STUDIO_SESSION");
+            if (Guid.TryParseExact(token, "N", out var guid))
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "NowayStudio-" + guid.ToString("N"));
+                if (Directory.Exists(dir))
+                {
+                    studioSession = dir;
+                    CameraCorner.Items.Add(new ComboBoxItem { Content = "Separate track" });
+                    CameraCorner.SelectedIndex = 4;
+                    StudioHint.Visibility = Visibility.Visible;
+                    Countdown.IsChecked = true;
+                    MinimizeOnStart.IsChecked = true;
+                }
+            }
             Width = Math.Min(Width, SystemParameters.WorkArea.Width);
             Height = Math.Min(Height, SystemParameters.WorkArea.Height);
             folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Noway Shot");
@@ -183,6 +200,8 @@ namespace NowayShot
 
         private async void RecordClicked(object sender, RoutedEventArgs e)
         {
+            if (counting) { counting = false; Record.IsEnabled = false; return; }
+            if (!Record.IsEnabled) return;
             if (session != null) { Stop(); return; }
             if (busy || !(CurrentTarget is CaptureTarget target)) return;
             StopPreview();
@@ -190,8 +209,26 @@ namespace NowayShot
             if (Storage.Check(folder) == SpaceStatus.Warn &&
                 MessageBox.Show(this, "Less than 2 GB free. Record here anyway?", "Low disk space",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (Countdown.IsChecked == true)
+            {
+                counting = true;
+                Settings.IsEnabled = ChooseButton.IsEnabled = LibraryButtons.IsEnabled = Recent.IsEnabled = PreviewButton.IsEnabled = false;
+                RecordText.Text = "Cancel countdown";
+                for (int step = 3; step > 0 && counting; step--)
+                {
+                    Clock.Text = "00:00:0" + step;
+                    Status.Text = "GET READY";
+                    await System.Threading.Tasks.Task.Delay(1000);
+                }
+                bool cancelled = !counting;
+                counting = false;
+                SetUI("READY", false);
+                Clock.Text = "00:00:00";
+                if (cancelled || !IsLoaded) return;
+            }
             lowSpace = pendingPause = false;
             diskInterval = 0;
+            if (MinimizeOnStart.IsChecked == true) WindowState = WindowState.Minimized;
             session = new Recorder();
             session.Changed += SessionChanged;
             elapsed.Reset();
@@ -221,6 +258,17 @@ namespace NowayShot
                     await System.Threading.Tasks.Task.Run(project.Save);
                 }
                 catch (Exception ex) { error = "Video saved. Could not save its project. " + ex.Message; }
+                if (inStudio)
+                {
+                    try
+                    {
+                        File.WriteAllLines(Path.Combine(studioSession, "take.txt"),
+                            new[] { lastVideo, session.CameraFile ?? "", session.CameraError ?? warning ?? "" });
+                        closeAfter = true;
+                    }
+                    catch (IOException ex) { error = "Recording saved. Import it from your folder. " + ex.Message; }
+                    catch (UnauthorizedAccessException ex) { error = ex.Message; }
+                }
             }
             catch (OperationCanceledException) { state = "CANCELLED"; }
             catch (Exception ex)
@@ -274,6 +322,7 @@ namespace NowayShot
         private void ClosingWindow(object sender, CancelEventArgs e)
         {
             StopPreview();
+            counting = false;
             if (restoring != null) { restoring.Cancel(); e.Cancel = true; closeAfter = true; return; }
             if (session == null) return;
             e.Cancel = true;
@@ -311,7 +360,7 @@ namespace NowayShot
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot 0.6.0  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot Studio 1.0.0 Beta 1  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();

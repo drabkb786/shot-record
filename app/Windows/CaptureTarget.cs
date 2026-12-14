@@ -85,7 +85,7 @@ namespace NowayShot
             return Screen.AllScreens.Any(s => s.DeviceName == device && s.Bounds == bounds);
         }
 
-        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1, bool setupTest = false)
+        public string Request(int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1, bool setupTest = false, string webcamPath = "")
         {
             if (!Available()) throw new InvalidOperationException(IsWindow
                 ? "Restore the selected window and refresh the list."
@@ -93,7 +93,7 @@ namespace NowayShot
             var request = new Dictionary<string, object>
             {
                 ["schemaVersion"] = 3, ["setupTest"] = setupTest,
-                ["webcamEnabled"] = camera >= 0, ["cameraCorner"] = Math.Max(camera,0),
+                ["webcamEnabled"] = camera >= 0, ["webcamPath"] = webcamPath, ["cameraCorner"] = Math.Max(camera,0),
                 ["isArea"] = !Area.IsEmpty, ["areaX"] = Area.X, ["areaY"] = Area.Y,
                 ["areaWidth"] = Area.Width, ["areaHeight"] = Area.Height,
                 ["microphoneDeviceId"] = mic ? microphone : "",

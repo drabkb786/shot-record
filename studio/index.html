@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: noway: blob:; media-src 'self' noway: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>Noway Shot Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="11" fill="#aa9bff"/><path d="M9 15V10Q9 9 10 9H15M21 9H26Q27 9 27 10V15M27 21V26Q27 27 26 27H21M15 27H10Q9 27 9 26V21" stroke="#151420" stroke-width="2.5" fill="none"/><path d="M15 12.6L23.5 18 15 23.4Z" fill="#151420"/></svg>Noway Shot<span>STUDIO</span></div>
+<button data-do="new" title="New project" data-icon="new"></button>
+<button data-do="open" title="Open a Studio project (Ctrl+O)" data-icon="folder">Open</button>
+<button data-do="save" title="Save project (Ctrl+S)" data-icon="save">Save</button>
+<button data-do="saveas" title="Save project as (Ctrl+Shift+S)" data-icon="copy"></button>
+<div class="spacer"></div>
+<input id="name" maxlength="90" value="Untitled project" aria-label="Project name">
+<span id="saveState" title="Project state"></span>
+<div class="spacer"></div>
+<button data-do="record" class="record"><i></i>Record</button>
+<button data-do="export" class="primary" data-icon="export">Export</button>
+</header>
+<main>
+<section id="library" class="pane">
+<nav><button class="on" data-tab="Media" data-icon="media">Media</button><button data-tab="Text" data-icon="text">Text</button><button data-tab="Audio" data-icon="music">Audio</button><button data-tab="Effects" data-icon="fx">Effects</button></nav>
+<div id="bin" class="scroll"></div>
+</section>
+<section class="pane viewer">
+<div class="row top"><strong>Preview</strong><div class="spacer"></div><button data-do="canvas" data-icon="frame" id="aspect">16:9</button><button data-do="proof" title="Render a proof with all effects and sound" data-icon="eye">Render preview</button></div>
+<div id="stage">
+<canvas id="screen" width="960" height="540"></canvas>
+<div id="welcome">
+<div class="art"><span data-icon="movie"></span><i></i></div>
+<h2>Start a new video</h2>
+<p>Record your screen or drop media here.</p>
+<div class="row"><button data-do="record" class="record"><i></i>Record screen</button><button data-do="import" class="secondary" data-icon="plus">Import files</button></div>
+</div>
+</div>
+<div class="row transport">
+<time id="position">00:00.00</time><span>/</span><time id="total">00:00.00</time>
+<div class="controls"><button data-do="start" title="Start (Home)" data-icon="start"></button><button data-do="back" title="Previous frame" data-icon="back"></button><button data-do="play" title="Play or pause (Space)" class="round" id="play" data-icon="play"></button><button data-do="next" title="Next frame" data-icon="next"></button><button data-do="end" title="End" data-icon="end"></button></div>
+<div class="spacer"></div><button data-do="mute" id="mute" title="Mute preview" data-icon="volume"></button><button data-do="full" title="Expand preview" data-icon="full"></button>
+</div>
+</section>
+<section id="inspector" class="pane"><div class="row top"><strong id="ih">Project</strong><div class="spacer"></div><button data-do="canvas" data-icon="sliders">Canvas</button></div><div id="properties" class="scroll"></div></section>
+</main>
+<section class="pane timeline">
+<div class="row tools">
+<button title="Undo (Ctrl+Z)" data-do="undo" data-icon="undo"></button><button title="Redo (Ctrl+Y)" data-do="redo" data-icon="redo"></button><b></b>
+<button data-do="cut" title="Split at playhead (S)" data-icon="cut">Split</button>
+<button data-do="trimIn" title="Trim start to playhead (I)" data-icon="in"></button><button data-do="trimOut" title="Trim end to playhead (O)" data-icon="out"></button>
+<button data-do="duplicate" title="Duplicate (Ctrl+D)" data-icon="copy"></button>
+<button data-do="delete" title="Remove selected (Delete)" data-icon="delete"></button><b></b>
+<button data-do="marker" title="Add or remove marker (M)" data-icon="flag">Marker</button>
+<button data-do="voice" title="Narrate from the playhead" data-icon="mic" id="voice">Voiceover</button>
+<div class="spacer"></div>
+<button data-do="fit" title="Fit all clips" data-icon="frame">Fit</button>
+<button data-do="less" title="Zoom out" data-icon="minus"></button>
+<input type="range" min="0" max="100" value="40" id="zoom" aria-label="Zoom timeline">
+<button data-do="more" title="Zoom in" data-icon="plus"></button>
+<button data-do="keys" title="Shortcuts and tips" data-icon="help"></button>
+</div>
+<div id="tracks"><div id="plot"></div></div>
+</section>
+<div id="message" role="status" hidden></div>
+<dialog id="modal"><div id="dialogBody"></div></dialog>
+<div id="drop" hidden>Drop local media into Studio</div>
+<script src="model.js"></script>
+<script src="icons.js"></script>
+<script src="viewer.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

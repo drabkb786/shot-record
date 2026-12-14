@@ -8,7 +8,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../../build/NowayShot.ico</ApplicationIcon>
-    <Version>0.6.0</Version>
+    <Version>1.0.0</Version>
     <CaptureBinary Condition="'$(CaptureBinary)' == ''">../../build/native/Release/NowayShot.Capture.exe</CaptureBinary>
     <Product>Noway Shot</Product>
     <Company>Noway</Company>

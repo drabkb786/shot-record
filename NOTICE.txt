@@ -60,3 +60,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Noway Shot Studio uses Electron 45.7.0. The MIT license and Chromium notices
+ship as LICENSE and LICENSES.chromium.html in the installation folder.
+https://github.com/electron/electron/releases/tag/v45.7.0
+
+FFmpeg and FFprobe with x264 and zlib are separate command-line programs.
+See resources/media for the licenses and build details. Corresponding source
+is provided beside the installer as NowayShot-Media-Source.tar.gz.
+https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1
+
