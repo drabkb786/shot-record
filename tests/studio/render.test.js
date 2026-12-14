@@ -66,6 +66,17 @@ async function test(){
     const gif=await R.render(cut,assets,{},'gif',path.join(dir,'demo.gif'),null,()=>{})
     assert.equal(gif.codec,'gif')
     console.log('PASS GIF, square canvas')
+    const mix=S.blank()
+    mix.size=480
+    mix.clips=[S.clip(v,{out:1.5,audioFx:'Speech'}),S.clip(i,{out:1,transition:'Dissolve'}),S.clip(v,{out:.7}),S.clip(i,{out:1,transition:'Wipe left',blend:.3})]
+    mix.layers=[S.layer('music',0,{len:3.2,asset:a.id,audioFx:'Podcast'})]
+    assert.ok(Math.abs(S.duration(mix)-3.4)<.00001)
+    assert.equal(S.at(mix,1.2).i,1)
+    const blendFile=path.join(dir,'Transition.mp4')
+    const blend=await R.render(mix,assets,{},'mp4',blendFile,null,()=>{})
+    assert.ok(Math.abs(blend.duration-3.4)<.12)
+    ff('-i',blendFile,'-f','null','-')
+    console.log('PASS dissolve, cut, wipe, speech and podcast filters, full decode')
     if(process.env.STUDIO_SAMPLE){
       await fs.mkdir(process.env.STUDIO_SAMPLE,{recursive:true})
       for(const file of [src,snd,photo])await fs.copyFile(file,path.join(process.env.STUDIO_SAMPLE,path.basename(file)))

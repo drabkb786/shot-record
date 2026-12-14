@@ -69,4 +69,3 @@ FFmpeg and FFprobe with x264 and zlib are separate command-line programs.
 See resources/media for the licenses and build details. Corresponding source
 is provided beside the installer as NowayShot-Media-Source.tar.gz.
 https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1
-

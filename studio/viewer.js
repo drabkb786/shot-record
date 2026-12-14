@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s),S=Studio
-const bridge=window.bridge
+const bridge=window.studioAPI
 let project=S.blank(),assets=[],selected='',time=0,playing=false,muted=false
 const canvas=$('#screen'),ctx=canvas.getContext('2d',{alpha:false})
 const asset=id=>assets.find(a=>a.id===id)
@@ -96,15 +96,10 @@ function fitScreen(){
   canvas.style.width=canvas.width*k+'px'
   canvas.style.height=canvas.height*k+'px'
 }
-function draw(){
-  const [w,h]=S.dimensions(project,Math.min(project.size,540))
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;fitScreen()}
-  const part=S.at(project,time),inUse=new Set()
-  ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
-  if(part){
+function drawClip(part,w,h,inUse,mix){
     const c=part.c,a=asset(c.asset),t=time-part.start
     const opacity=fadeLevel(t,S.span(c),c.fade)
-    const el=mediaAt(c,a,c.in+t*c.speed,c.speed,c.volume*opacity,inUse)
+    const el=mediaAt(c,a,c.in+t*c.speed,c.speed,c.volume*opacity*mix,inUse)
     if(el){
       const sw=el.videoWidth||el.naturalWidth,sh=el.videoHeight||el.naturalHeight
       const rotated=c.rotate%180!==0
@@ -120,8 +115,35 @@ function draw(){
       ctx.filter=`brightness(${c.light*light}) contrast(${c.contrast*contrast}) saturate(${c.sat*sat})`+(c.look==='Warm'||c.look==='Vintage'?' sepia(.24)':c.look==='Cool'?' hue-rotate(12deg)':'')
       ctx.drawImage(el,-sw*k*c.zoom/2,-sh*k*c.zoom/2,sw*k*c.zoom,sh*k*c.zoom)
       ctx.restore()
-      if(opacity<1){ctx.fillStyle=`rgba(0,0,0,${1-opacity})`;ctx.fillRect(0,0,w,h)}
+      if(opacity<1){ctx.fillStyle='rgba(0,0,0,'+(1-opacity)+')';ctx.fillRect(0,0,w,h)}
     }
+
+}
+function drawScene(part,w,h,inUse){
+  const t=time-part.start
+  if(!part.blend||t>=part.blend)return drawClip(part,w,h,inUse,1)
+  const k=S.clamp(t/part.blend,0,1)
+  drawClip(S.sequence(project)[part.i-1],w,h,inUse,1-k)
+  ctx.save()
+  ctx.beginPath()
+  switch(part.c.transition){
+    case 'Circle':ctx.arc(w/2,h/2,k*Math.hypot(w,h)/2,0,Math.PI*2);ctx.clip();break
+    case 'Slide left':ctx.translate(w*(1-k),0);break
+    case 'Wipe left':ctx.rect(w*(1-k),0,w*k,h);ctx.clip();break
+    case 'Wipe right':ctx.rect(0,0,w*k,h);ctx.clip();break
+    default:ctx.globalAlpha=k
+  }
+  if(part.c.transition!=='Dissolve'){ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)}
+  drawClip(part,w,h,inUse,k)
+  ctx.restore()
+}
+function draw(){
+  const [w,h]=S.dimensions(project,Math.min(project.size,540))
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;fitScreen()}
+  const part=S.at(project,time),inUse=new Set()
+  ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
+  if(part){
+    drawScene(part,w,h,inUse)
     for(const l of project.layers){
       const offset=time-l.start
       if(offset<0||offset>=l.len)continue

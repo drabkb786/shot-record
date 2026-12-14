@@ -111,7 +111,7 @@ function inspector(){
   const range=(key,name,min,max,step=.01)=>control(key,name,`<div><input FIELD type="range" min="${min}" max="${max}" step="${step}" value="${item[key]}"><output>${Math.round(item[key]*100)}%</output></div>`)
   const choice=(key,name,options,suffix='')=>control(key,name,`<select FIELD>${options.map(n=>`<option ${n===item[key]?'selected':''} value="${n}">${n}${suffix}</option>`).join('')}</select>`)
   const color=(key,name)=>control(key,name,`<input FIELD type="color" value="${item[key]}">`)
-  const sound=()=>range('volume','Volume',0,2)+btn('toggleSound',item.volume?'Mute':'Restore sound',item.volume?'volume':'silent','secondary tight')
+  const sound=()=>range('volume','Volume',0,2)+choice('audioFx','Cleanup',S.audioFx)+(item.audioFx==='Original'?'':'<p>Use Render preview to hear the processed audio.</p>')+btn('toggleSound',item.volume?'Mute':'Restore sound',item.volume?'volume':'silent','secondary tight')
   const position=()=>range('x','Position X',0,1)+range('y','Position Y',0,1)
   const bottom=()=>`<div class="row">${btn('duplicate','Copy','copy','secondary tight')+btn('delete','Remove','delete','bad tight')}</div>`
   const prior=props.dataset.item===selected?props.scrollTop:0
@@ -127,6 +127,7 @@ function inspector(){
     props.innerHTML=group(escaped(src.name),num('in','Start (s)',0,item.out-.04)+num('out','End (s)',item.in+.04,src.type==='image'?3600:src.duration)+
       choice('speed','Speed',S.speed,'×')+num('fade','Fade (s)',0,4,.1)+
       `<div class="row">${btn('left','Earlier','back','secondary tight')+btn('right','Later','next','secondary tight')}</div>`)+
+      (project.clips.indexOf(item)>0?group('Transition in',choice('transition','Style',S.transitions)+(item.transition==='Cut'?'':num('blend','Length (s)',.15,3,.05)+'<p>Overlaps up to half of each clip. Clips shorter than 0.24 s use a cut.</p>')):'')+
       (src.audio?group('Audio',sound()):'')+
       group('Transform',choice('fit','Size',['Fit','Fill'])+choice('rotate','Rotation',[0,90,180,270],'°')+range('zoom','Zoom',1,4)+
         range('fx','Focus X',0,1)+range('fy','Focus Y',0,1)+btn('flip',item.flip?'Undo mirror':'Mirror horizontally','frame','secondary tight'))+
@@ -175,8 +176,8 @@ function addAsset(a,mode='clip',atTime=time){
   if(mode==='clip'){
     const item=S.clip(a)
     if(!project.clips.length&&a.height>a.width)project.ratio='9:16'
-    time=lengthOf()
     project.clips.push(item)
+    time=S.sequence(project).at(-1).start
     selected=item.id
   }else{
     const start=atTime>=lengthOf()-.02?0:atTime
@@ -250,7 +251,7 @@ function timeline(){
     const entries=key==='video'?seq:project.layers.filter(l=>laneFor(l)===key).map(c=>({start:c.start,end:c.start+c.len,c})).sort((a,b)=>a.start-b.start)
     let blocks=''
     const ends=[],height=key==='video'?51:key==='audio'?37:31
-    for(const {start,end,c} of entries){
+    for(const {start,end,c,blend} of entries){
       const a=asset(c.asset),width=(end-start)*scale
       let row=ends.findIndex(stop=>start>=stop-.002)
       if(row<0)row=ends.length
@@ -263,7 +264,7 @@ function timeline(){
         body+=`<canvas id="w${c.id}" width="${Math.max(1,Math.min(1600,Math.ceil(width)))}" height="32" style="position:absolute;bottom:0;height:${key==='audio'?95:39}%"></canvas>`
         drawing.push({a,c})
       }
-      const name=a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type])
+      const name=(blend?c.transition+' · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
       blocks+=`<div data-item="${c.id}" class="block ${key} ${selected===c.id?'selected':''}" title="${escaped(name)} · ${S.clock(end-start)}" style="left:${leftEdge+start*scale}px;width:${Math.max(4,width)}px;height:${height-4}px;top:${row*height+3}px"><em data-edge="in"></em>${body}<span class="clipName">${escaped(name)}${c.speed&&c.speed!==1?' · '+c.speed+'×':''}</span><em data-edge="out"></em></div>`
     }
     html+=`<div class="lane ${key}" data-lane="${key}" style="height:${Math.max(1,ends.length)*height+3}px"><label>${icon(sym)}${title}</label>${blocks||(!total&&key==='video'?'<div class="ghost">Drop a video or image here</div>':'')}</div>`

@@ -1,7 +1,7 @@
 'use strict'
 const {contextBridge,ipcRenderer,webUtils}=require('electron')
 const request=(op,...args)=>ipcRenderer.invoke('studio:'+op,...args)
-contextBridge.exposeInMainWorld('bridge',{
+contextBridge.exposeInMainWorld('studioAPI',{
   importFiles:()=>request('import'),
   drop:files=>request('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
   record:()=>request('record'),

@@ -12,10 +12,13 @@ dialog.showOpenDialog=async()=>({canceled:false,filePaths:['First scene.mp4','Mu
 dialog.showSaveDialog=async(win,opts)=>({canceled:false,filePath:opts.defaultPath.endsWith('nshot')?path.join(root,'project.nshot'):out})
 app.once('browser-window-created',(_,win)=>{
   const wc=win.webContents
-  wc.on('console-message',(_,info)=>{if(info?.message)log(info.message)})
+  wc.on('console-message',(e,info,msg,line,source)=>log((info?.message||e.message||msg)+' at '+(source||info?.sourceId||e.sourceId)+':'+(line||info?.lineNumber||e.lineNumber)))
   wc.on('preload-error',(_,src,e)=>log(e))
   wc.once('did-finish-load',async()=>{
-    const js=code=>wc.executeJavaScript(code,true)
+    const js=async code=>{
+      try{return await wc.executeJavaScript(code,true)}
+      catch(e){log('Failed script '+code);throw e}
+    }
     const until=async(code,seconds=20)=>{
       for(let i=0;i<seconds*5;i++){if(await js(code))return;await wait(200)}
       throw Error('Timed out waiting for '+code+' '+await js('document.body.innerText.slice(-500)'))
@@ -26,6 +29,7 @@ app.once('browser-window-created',(_,win)=>{
       win.unmaximize()
       win.setContentSize(1330,780)
       await wait(600)
+      log(await js('JSON.stringify({api:!!window.studioAPI,init:typeof paint,viewer:typeof draw})'))
       await until('typeof working!=="undefined"&&!working')
       await shot('Welcome')
       await js('document.querySelector("[data-do=import]").click()')

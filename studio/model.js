@@ -9,6 +9,8 @@ const Studio = (() => {
   const sizes = [1080,720,1440,2160,480]
   const ratios = ['16:9','9:16','1:1','4:3','4:5','21:9']
   const speed = [1,0.25,0.5,0.75,1.25,1.5,2,3,4]
+  const transitions=['Cut','Dissolve','Wipe left','Wipe right','Slide left','Circle']
+  const audioFx=['Original','Reduce noise','Speech','Podcast']
   const filters = ['Original','Vivid','Cinema','Noir','Warm','Cool','Vintage']
   const looks = {
     Original:[1,1,1],Vivid:[1.03,1.12,1.38],Cinema:[0.95,1.22,.78],Noir:[1,1.18,0],
@@ -17,14 +19,23 @@ const Studio = (() => {
   const blank = () => ({version:1,name:'Untitled project',clips:[],layers:[],markers:[],ratio:'16:9',
     size:1080,fps:30,quality:'High',matte:'#101224',padding:0})
   const span = c => (c.out-c.in)/c.speed
-  const duration = p => p.clips.reduce((s,c)=>s+span(c),0)
+  function overlap(p,c,i){
+    if(i===0||!c.transition||c.transition==='Cut')return 0
+    const seconds=Math.min(c.blend??.5,span(c)/2,span(p.clips[i-1])/2)
+    return seconds>=.12?seconds:0
+  }
+  const duration = p => p.clips.reduce((s,c,i)=>s+span(c)-overlap(p,c,i),0)
   function sequence(p) {
     let t=0
-    return p.clips.map(c=>{ const start=t; t+=span(c); return {c,start,end:t} })
+    return p.clips.map((c,i)=>{
+      const blend=overlap(p,c,i),start=t-blend
+      t=start+span(c)
+      return {c,start,end:t,blend,i}
+    })
   }
   function at(p,t) {
     const list=sequence(p)
-    return list.find(x=>x.end>t+.000001) || list.at(-1)
+    return list.findLast(x=>x.start<=t+.000001) || list[0]
   }
   const dimensions = (p,height=p.size) => {
     const [x,y]=p.ratio.split(':').map(Number)
@@ -35,6 +46,7 @@ const Studio = (() => {
     const max=a.type==='image'?3600:a.duration
     const begin=val(c.in,0,0,Math.max(0,max-.04))
     return {id:c.id||id(),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
+      transition:pick(c.transition,transitions),blend:val(c.blend,.5,.15,3),audioFx:pick(c.audioFx,audioFx),
       speed:pick(c.speed,speed),volume:val(c.volume,1,0,2),fade:val(c.fade,0,0,4),
       fit:pick(c.fit,['Fit','Fill']),look:pick(c.look,filters),flip:!!c.flip,rotate:pick(c.rotate,[0,90,180,270]),
       zoom:val(c.zoom,1,1,4),fx:val(c.fx,.5,0,1),fy:val(c.fy,.5,0,1),
@@ -47,7 +59,7 @@ const Studio = (() => {
       text:String(opts.text??'Your title').slice(0,640),color:color(opts.color,type==='cover'?'#161728':'#ffffff'),
       x:val(opts.x,type==='pip'?.84:.5,0,1),y:val(opts.y,type==='pip'||type==='caption'?.82:.5,0,1),
       w:val(opts.w,.26,.03,1),h:val(opts.h,.16,.03,1),size:val(opts.size,type==='caption'?5:8,1,24),
-      volume:val(opts.volume,type==='music'?.4:0,0,2),fade:val(opts.fade,type==='music'?.35:0,0,4),
+      audioFx:pick(opts.audioFx,audioFx),volume:val(opts.volume,type==='music'?.4:0,0,2),fade:val(opts.fade,type==='music'?.35:0,0,4),
       box:opts.box!==false,opacity:val(opts.opacity,1,.1,1),zoom:val(opts.zoom,1.8,1.05,4)}
   }
   function clean(raw,assets) {
@@ -83,7 +95,9 @@ const Studio = (() => {
     const part=at(p,t)
     if(!part||t-part.start<.1||part.end-t<.1)throw Error('Move the playhead inside a clip to split it.')
     const c=part.c,pos=c.in+(t-part.start)*c.speed
-    const right={...c,id:id(),in:pos}
+    const next=sequence(p)[part.i+1]
+    if(t-part.start<2*part.blend||part.end-t<2*(next?.blend||0))throw Error('Split farther away from the transition or shorten it first.')
+    const right={...c,id:id(),in:pos,transition:'Cut'}
     c.out=pos
     p.clips.splice(p.clips.indexOf(c)+1,0,right)
     return right.id
@@ -111,6 +125,6 @@ const Studio = (() => {
     return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
-  return {id,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio
