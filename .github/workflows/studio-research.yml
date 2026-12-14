@@ -27,6 +27,8 @@ jobs:
         run: |
           $env:PATH = "$PWD\build\media;$env:PATH"
           if ((Get-Command ffmpeg.exe).Source -ne "$PWD\build\media\ffmpeg.exe" -or (Get-Command ffprobe.exe).Source -ne "$PWD\build\media\ffprobe.exe") { throw "Unverified media path" }
+          node tests/research/recovery.cjs windows-recovery.json
+          if ($LASTEXITCODE) { throw "Recovery experiment failed" }
           node tests/research/baseline.cjs windows-observed.json
           if ($LASTEXITCODE) { throw "Research probes failed" }
           node tests/research/cadence.cjs windows-cadence.json
