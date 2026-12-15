@@ -5,10 +5,10 @@ const preference=(key,allowed,fallback)=>{
 }
 const undoLevels=[20,60,120,250,500],intervals=[1,5,15,30,60]
 let undoLimit=preference('undo',undoLevels,60),interval=preference('interval',intervals,1)
-let editNumber=0,firstEdit=0,lastDraft
+let editNumber=0,firstEdit=0,lastDraft,drafted=-1
 function armDraft(){
   clearTimeout(backupTimer)
-  if(!dirty||working)return
+  if(!dirty||working||drafted===editNumber)return
   firstEdit||=Date.now()
   const delay=Math.min(interval*1000,Math.max(0,firstEdit+Math.max(5000,interval*1000)-Date.now()))
   backupTimer=setTimeout(async()=>{
@@ -17,6 +17,7 @@ function armDraft(){
     try{
       const date=await bridge.backup(project,IDs())
       if(revision===editNumber&&dirty){
+        drafted=revision
         lastDraft=new Date(date).toLocaleTimeString()
         $('#saveState').title='Recovery copy saved at '+lastDraft+' · Ctrl+S to save this project'
       }
@@ -48,6 +49,7 @@ async function save(as=false){
 }
 function loadProject(data){
   if(!data)return
+  beforeName=null;beforeInput=null
   resetPlayers(true);failed.clear();assets=data.items;project=data.project;undos=[];redos=[]
   selected='';time=0;tab='Media';autoFit=true;firstEdit=0;lastDraft=null;markDirty(!!data.copy);paint()
   $('#message').hidden=true

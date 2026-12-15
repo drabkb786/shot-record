@@ -57,6 +57,26 @@ async function acquire(file,prompt){
   }
   return {file,token}
 }
+async function adjacent(file){
+  file=D.local(file)
+  if(path.extname(file).toLowerCase()!=='.nshot')return
+  const dir=path.dirname(file),prefix=path.basename(file)+'.'
+  const matches=(await list(dir)).filter(name=>name.startsWith(prefix)&&/^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)))
+  if(!matches.length)return
+  const source=await D.read(file),info=await f.stat(file)
+  let best
+  for(const name of matches){
+    try{
+      const entry=path.join(dir,name),stat=await f.lstat(entry)
+      if(!stat.isFile()||stat.mtimeMs<info.mtimeMs||stat.mtimeMs<=best?.time)continue
+      const next=await D.read(entry)
+      if(source.stamp===next.stamp||next.doc.format!==source.doc.format)continue
+      if(source.doc.format===2&&(next.doc.id!==source.doc.id||next.doc.parent!==source.doc.revision))continue
+      best={file:entry,time:stat.mtimeMs}
+    }catch{}
+  }
+  return best
+}
 function fresh(){return {id:randomUUID(),session:randomUUID()}}
 const recordPattern=/^(\d+)-([0-9a-f-]{36})-([0-9a-f-]{36})\.(saved|draft|pending)$/
 class Projects{
@@ -108,10 +128,12 @@ class Projects{
   async entries(id){
     const dir=path.join(this.root,id),rows=[]
     for(const name of await list(dir)){
-      const match=name.match(recordPattern)
+      const match=name.replace(/\.[a-f0-9-]{36}\.tmp$/,'').match(recordPattern)
       if(!match)continue
       const [_,time,session,revision,kind]=match
-      rows.push({file:path.join(dir,name),time:Number(time),session,revision,kind})
+      const staged=name.endsWith('.tmp')
+      if(staged&&kind==='saved')continue
+      rows.push({file:path.join(dir,name),time:Number(time),session,revision,kind,staged})
     }
     return rows.sort((a,b)=>b.time-a.time)
   }
@@ -125,7 +147,7 @@ class Projects{
     let size=0
     const limit=kind==='draft'?4:20
     for(const r of await this.entries(id)){
-      if(r.kind!==kind)continue
+      if(r.kind!==kind||r.staged)continue
       let data
       try{data=await D.read(r.file)}catch{continue}
       const bytes=Buffer.byteLength(data.text)
@@ -162,8 +184,11 @@ class Projects{
         }
       }
       const previous=await check()
-      if(previous&&!(await this.entries(state.id)).some(r=>r.kind==='saved'&&r.revision===previous.doc.revision&&this.validBackup(r,previous.stamp)))
-        await this.snapshot(state,'saved',previous)
+      if(previous){
+        const saved=(await this.entries(state.id)).find(r=>r.kind==='saved'&&r.revision===previous.doc.revision)
+        const backup=saved&&await D.read(saved.file).catch(()=>null)
+        if(backup?.stamp!==previous.stamp)await this.snapshot(state,'saved',previous)
+      }
       const pending=await this.snapshot(state,'pending',encoded,file)
       if(creating){await check();await createNew(file,encoded)}
       else await staged(file,encoded,async tmp=>{await check();await f.rename(tmp,file)})
@@ -173,9 +198,6 @@ class Projects{
       return encoded.doc.revision
     }catch(e){if(creating)release(lock);throw e}
   }
-  validBackup(row,stamp){
-    try{return D.digest(fs.readFileSync(row.file))===stamp}catch{return false}
-  }
   async history(startup=false){
     const rows=[],seen=new Set()
     let damaged=0
@@ -184,7 +206,7 @@ class Projects{
       try{
         let {doc,stamp}=await D.read(r.file)
         if(id&&(doc.id!==id||doc.revision!==r.revision))throw Error('Wrong revision')
-        if(r.kind==='pending'){
+        if(r.kind==='pending'&&!r.staged){
           try{
             const target=D.local(await D.readText(r.file.replace(/pending$/,'target'),32768))
             if((await D.read(target)).stamp===stamp){
@@ -225,7 +247,7 @@ class Projects{
     if(row.kind==='legacy')await f.rename(row.file,row.file+'.archived-'+randomUUID())
     else{
       await f.rm(row.file)
-      if(row.kind==='pending')await f.rm(row.file.replace(/pending$/,'target'),{force:true})
+      if(row.kind==='pending'&&!row.staged)await f.rm(row.file.replace(/pending$/,'target'),{force:true})
     }
     this.choices.delete(key)
   }
@@ -259,4 +281,4 @@ class Projects{
     }finally{await f.rm(temp,{recursive:true,force:true}).catch(()=>{})}
   }
 }
-module.exports={Projects}
+module.exports={Projects,adjacent}

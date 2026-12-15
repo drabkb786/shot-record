@@ -150,6 +150,7 @@ props.addEventListener('input',e=>{
   if(!k||el.type==='number'||el.tagName==='SELECT')return
   if(!beforeInput)beforeInput=structuredClone(project)
   const item=current()||project
+  markDirty(true)
   item[k]=el.type==='range'?Number(el.value):el.value
   if(el.type==='range')el.nextElementSibling.textContent=(k==='size'?item[k]:Math.round(item[k]*100))+'%'
   drawSoon()
@@ -163,7 +164,19 @@ props.addEventListener('change',e=>{
     item[k]=typeof item[k]==='number'?Number(el.value):el.value
   })
 })
-$('#name').onchange=e=>change(()=>{project.name=e.target.value.trim()||'Untitled project'})
+let beforeName
+$('#name').oninput=e=>{
+  beforeName??=structuredClone(project)
+  project.name=e.target.value.trim()||'Untitled project'
+  markDirty(true)
+}
+$('#name').onblur=()=>{
+  if(!beforeName)return
+  if(beforeName.name!==project.name)remember(beforeName)
+  beforeName=null
+  $('#name').value=project.name
+  $('[data-do=undo]').disabled=!undos.length
+}
 function addAsset(a,mode='clip',atTime=time){
   if(!a)return
   if(a.type==='audio')mode='music'
@@ -190,6 +203,8 @@ function addLayer(kind){
 }
 function appendAssets(result,fromRecorder=false){
   if(!result)return
+  const count=new Set([...IDs(),...result.items.map(a=>a.id)]).size
+  if(count>S.maxMedia)throw Error('Import fewer files or remove unused media. The project limit is 10,000 files.')
   for(const a of result.items)if(!asset(a.id))assets.push(a)
   const first=!project.clips.length
   $('#message').hidden=true
@@ -423,10 +438,13 @@ let rendering=false
 async function render(mode){
   if(!lengthOf())return notice('Add a video or image first.')
   if(mode!=='preview'){
+    const old=structuredClone(project)
     project.size=Number($('#exportSize').value)
     project.fps=Number($('#exportFps').value)
     project.quality=$('#exportQuality').value
-    markDirty(true);inspector()
+    if(old.size!==project.size||old.fps!==project.fps||old.quality!==project.quality){
+      remember(old);paint()
+    }
   }
   const preview=mode==='preview'
   rendering=true
@@ -443,6 +461,7 @@ async function render(mode){
 }
 async function recordVoice(){
   if(voice){voice.stop();return}
+  if(assets.length>=S.maxMedia)return notice('Remove an unused media file before recording narration.')
   if(!lengthOf())return notice('Add a video before recording narration.')
   if(time>=lengthOf()-.04)seek(0)
   const start=time,data=[]

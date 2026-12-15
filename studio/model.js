@@ -5,6 +5,7 @@ const Studio = (() => {
   const pick = (n,set) => set.includes(n) ? n : set[0]
   const color = (n,def) => /^#[a-f0-9]{6}$/i.test(n) ? n : def
   const id = () => crypto.randomUUID()
+  const maxMedia=10000
   const rates = [30,24,25,50,60]
   const sizes = [1080,720,1440,2160,480]
   const ratios = ['16:9','9:16','1:1','4:3','4:5','21:9']
@@ -126,6 +127,6 @@ const Studio = (() => {
     return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
-  return {id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio

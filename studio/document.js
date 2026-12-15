@@ -5,7 +5,7 @@ const path=require('node:path')
 const {createHash,randomUUID}=require('node:crypto')
 const S=require('./model')
 const media=require('./render')
-const maxBytes=32*1024*1024,maxItems=10000
+const maxBytes=32*1024*1024,maxItems=S.maxMedia
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const hash=/^[0-9a-f]{64}$/
 function local(file){
@@ -19,11 +19,12 @@ function extension(file){
   return ext
 }
 function digest(data){return createHash('sha256').update(data).digest('hex')}
-async function fingerprint(file){
+async function fingerprint(file,signal){
+  signal?.throwIfAborted()
   const before=await f.stat(file)
   if(!before.isFile())throw Error('Expected a media file.')
   const h=createHash('sha256')
-  for await(const chunk of fs.createReadStream(file,{highWaterMark:1024*1024}))h.update(chunk)
+  for await(const chunk of fs.createReadStream(file,{highWaterMark:Math.max(4096,Math.min(before.size,1024*1024)),signal}))h.update(chunk)
   const after=await f.stat(file)
   if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ino!==after.ino)throw Error('Source changed while reading.')
   return {bytes:before.size,mtime:before.mtimeMs,sha256:h.digest('hex')}
@@ -48,7 +49,7 @@ function placeholder(row,p){
   const ext=extension(row.file)
   const type=row.type||(['png','jpg','jpeg','webp','bmp'].includes(ext)?'image':
     ['mp3','wav','aac','m4a','flac','ogg','opus'].includes(ext)?'audio':'video')
-  const used=[...p.clips,...p.layers].filter(c=>c.asset===row.id)
+  const used=row.duration?[]:[...p.clips,...p.layers].filter(c=>c.asset===row.id)
   const duration=row.duration??Math.max(5,...used.map(c=>c.out??((c.offset||0)+c.len)))
   return {id:row.id,name:row.name||path.basename(row.file),type,duration,audio:row.audio??type!=='image',
     width:row.width||0,height:row.height||0,codec:row.codec||'',audioCodec:row.audioCodec||'',rotation:row.rotation||0,
@@ -155,7 +156,12 @@ async function hydrate(doc,file,progress=()=>{}){
             if((await f.lstat(entry)).isSymbolicLink()||path.relative(entry,await f.realpath(entry)))throw Error('Media outside the package.')
           }
         }
-        assets[i]=await inspect(src,row,cache)
+        const a=await inspect(src,row,cache)
+        if(a.type!=='image'&&(doc.project.clips.some(c=>c.asset===a.id&&c.out>a.duration+.001)||
+          doc.project.layers.some(l=>l.asset===a.id&&(l.offset||0)+l.len>a.duration+.001))){
+          throw Error('The file is shorter than the saved edit.')
+        }
+        assets[i]=a
       }catch(e){
         assets[i]={...placeholder(row,doc.project),file:src,reason:e.message.slice(0,160)}
       }
@@ -165,10 +171,10 @@ async function hydrate(doc,file,progress=()=>{}){
   const project=clean(doc.project,assets)
   return {assets,project}
 }
-async function verify(assets){
+async function verify(assets,signal){
   for(const a of assets){
     if(a.offline||!a.sha256)throw Error('Locate offline media before continuing · '+a.name)
-    if((await fingerprint(a.file)).sha256!==a.sha256)throw Error('The source changed. Restore the original · '+a.name)
+    if((await fingerprint(a.file,signal)).sha256!==a.sha256)throw Error('The source changed. Restore the original · '+a.name)
   }
 }
 module.exports={maxBytes,maxItems,uuid,local,extension,readText,digest,fingerprint,decode,read,encode,inspect,hydrate,verify,clean}

@@ -13,7 +13,7 @@ const home=path.dirname(process.execPath)
 const recorder=path.join(home,'NowayShot.exe')
 const files=new Map()
 const D=require('./document')
-const {Projects}=require('./projects')
+const {Projects,adjacent}=require('./projects')
 const projects=new Projects(app.getPath('userData'),{
   progress:value=>send('loading',value),
   prompt:async()=>0===(await dialog.showMessageBox(win,{type:'warning',message:'A previous editor left a lock on this project.',
@@ -125,7 +125,7 @@ async function exportVideo(raw,pictures,mode){
     if(!dest)return null
     if(fs.existsSync(dest))throw Error('Choose a new file name. Existing files are protected.')
     const used=new Set([...p.clips,...p.layers].map(row=>row.asset).filter(Boolean))
-    await D.verify(entries([...used]))
+    await D.verify(entries([...used]),task.signal)
     const stats=await media.render(p,Array.from(files.values()),pictures,mode,dest,task.signal,n=>send('progress',n))
     if(mode==='preview'){
       const old=files.get(previewId)
@@ -172,8 +172,18 @@ async function create(){
   handle('record',openRecorder)
   handle('classic',async()=>{const result=await shell.openPath(recorder);if(result)throw Error(result)})
   handle('open',serial(async copy=>{
-    const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Studio projects and templates',extensions:['nshot','nstemplate']}]})
-    if(!result.canceled)return activate(await projects.open(result.filePaths[0],copy))
+    const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Studio projects and templates',extensions:['nshot','nstemplate']},{name:'Interrupted project saves',extensions:['tmp']}]})
+    if(result.canceled)return
+    const file=result.filePaths[0]
+    const newer=await adjacent(file).catch(()=>null)
+    if(newer){
+      const answer=await dialog.showMessageBox(win,{message:'A complete temporary save was found.',
+        detail:'Saved '+new Date(newer.time).toLocaleString()+'. Open a recovery copy to inspect it without changing the named project.',
+        buttons:['Recover copy','Open named project','Cancel'],cancelId:2})
+      if(answer.response===2)return
+      if(answer.response===0)return activate(await projects.open(newer.file,true))
+    }
+    return activate(await projects.open(file,copy))
   }))
   handle('save',serial(async(p,ids,as)=>{
     const file=(!as&&projects.active.file)||await choose(p.name+(as?' - copy':''),'nshot')
@@ -206,7 +216,7 @@ async function create(){
       if(answer.response)return
     }
     const checked=D.clean(project,entries(ids).map(a=>a.id===id?next:a))
-    if(JSON.stringify(checked)!==JSON.stringify(project))throw Error('This media would change your edits. Locate the original.')
+    if(!require('node:util').isDeepStrictEqual(checked,project))throw Error('This media would change your edits. Locate the original.')
     files.set(id,next)
     return present(next)
   }))
