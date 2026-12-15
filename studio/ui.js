@@ -23,15 +23,8 @@ function popup(content){
   if(!modal.open)modal.showModal()
 }
 function dismiss(){modal.close();dialogBody.innerHTML=''}
-function markDirty(flag){
-  dirty=flag;bridge.dirty(flag)
-  $('#saveState').className=flag?'edited':'saved'
-  $('#saveState').title=flag?'Unsaved changes':'Saved'
-  clearTimeout(backupTimer)
-  if(flag)backupTimer=setTimeout(()=>bridge.backup(project,IDs()).catch(()=>notice('Autosave failed. Save a project copy.')),900)
-}
 function remember(old){
-  undos.push(old);if(undos.length>60)undos.shift()
+  undos.push(old);if(undos.length>undoLimit)undos.shift()
   redos=[];markDirty(true)
 }
 function change(fn){
@@ -73,6 +66,7 @@ function select(item,jump=false){
 }
 function assetCard(a){
   const name=escaped(a.name)
+  if(a.offline)return '<div class="asset missing" data-asset="'+a.id+'" title="'+escaped(a.reason)+'"><div class="pic">Offline</div><div class="file">'+name+'</div><div class="row">'+btn('locate','Locate','','add')+btn('removeAsset','×','','add','Remove unused media')+'</div></div>'
   return `<div class="asset" draggable="true" data-asset="${a.id}" title="${name}"><div class="pic">
     ${a.thumb?`<img src="${a.thumb}" draggable="false">`:icon('music')}<small>${a.type==='image'?'Image':S.clock(a.duration,'short')}</small>
     ${btn('addMedia','', 'plus','','Add to timeline')}</div><div class="file">${name}</div>
@@ -82,9 +76,10 @@ function renderBin(){
   const top=bin.scrollTop
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab))
   if(tab==='Media'){
-    bin.innerHTML=btn('import','Import media','plus','wide secondary')+
+    const count=assets.filter(a=>a.offline).length
+    bin.innerHTML=(count?'<p class="missing">'+count+' offline · Locate original files to reconnect them.</p>':'')+btn('import','Import media','plus','wide secondary')+
       `<div class="subhead">Project files <small>${assets.length} items</small></div>`+
-      (assets.length?`<div class="binItems">${assets.map(assetCard).join('')}</div>`:
+      (assets.length?`<div class="binItems">${assets.filter(a=>a.offline).concat(assets.filter(a=>!a.offline)).map(assetCard).join('')}</div>`:
         `<div class="empty">${icon('media')}<br>Drop videos, images or audio<br>MP4 · MOV · WAV · MP3 · PNG</div>`)+
       `<div style="margin-top:15px">${option('classic','Recorder & classic editor','Open a .nowayshot project, recover a take or run batch exports.','movie')}</div>`
   }else if(tab==='Text'){
@@ -400,26 +395,16 @@ function autoZoom(){
 
 async function job(fn){
   if(working)return
-  working=true;pause()
+  working=true;pause();clearTimeout(backupTimer)
+  const regions=document.querySelectorAll('body>header,body>main,body>section')
+  for(const region of regions)region.inert=true
+  document.body.setAttribute('aria-busy','true')
   try{await fn()}
-  catch(e){notice(e.message,true)}
-  finally{working=false;document.body.removeAttribute('aria-busy')}
-}
-async function save(as=false){
-  if(saving)return
-  saving=true
-  clearTimeout(backupTimer)
-  try{
-    if(await bridge.save(project,IDs(),as)){
-      markDirty(false);notice('Project saved. Keep your original media files.');return true
-    }
-    if(dirty)markDirty(true)
-  }finally{saving=false}
-}
-function loadProject(data,restored=false){
-  if(!data)return
-  resetPlayers(true);assets=data.items;project=data.project;undos=[];redos=[]
-  selected='';time=0;tab='Media';autoFit=true;markDirty(restored);paint()
+  catch(e){if(modal.open)dismiss();notice(e.message,true)}
+  finally{
+    for(const region of regions)region.inert=false
+    working=false;document.body.removeAttribute('aria-busy');armDraft()
+  }
 }
 function exportDialog(){
   if(!lengthOf())return notice('Add a clip before exporting.')
@@ -493,12 +478,8 @@ async function action(key,b){
     case 'record':return job(async()=>appendAssets(await bridge.record(),true))
     case 'classic':return job(()=>bridge.classic())
     case 'import':return job(async()=>appendAssets(await bridge.importFiles()))
-    case 'new':case 'open':return job(async()=>{
-      if(dirty&&!confirm('Discard unsaved changes to this project?'))return
-      if(key==='new'){clearTimeout(backupTimer);await bridge.reset();loadProject({items:[],project:S.blank()})}
-      else loadProject(await bridge.open())
-    })
-    case 'save':case 'saveas':return job(()=>save(key==='saveas'))
+    case 'projects':case 'pack':case 'template':case 'rollback':case 'forget':case 'locate':
+    case 'new':case 'open':case 'openCopy':case 'save':case 'saveas':return job(()=>projectAction(key,b,a))
     case 'canvas':return select()
     case 'ratio':return change(()=>project.ratio=b.textContent)
     case 'addMedia':case 'addPip':case 'addMusic':return change(()=>addAsset(a,key==='addPip'?'pip':key==='addMusic'?'music':'clip'))
@@ -585,4 +566,4 @@ bridge.listen(({type,value})=>{
   if(type==='progress'&&$('progress')){$('progress').value=value;$('#pct').textContent=value+'% complete'}
 })
 paint()
-job(async()=>{const data=await bridge.restore();if(data)loadProject(data,true)})
+job(async()=>{historyView(await bridge.history(true),true)})

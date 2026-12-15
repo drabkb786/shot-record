@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: 493c5aba1ef7d5d565c95e8d70376a9cfbdffdad
       - name: Load the verified Studio 1.0 beta media tools
         env:
           GH_TOKEN: ${{ github.token }}

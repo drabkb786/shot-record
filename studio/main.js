@@ -12,8 +12,37 @@ const S=require('./model')
 const home=path.dirname(process.execPath)
 const recorder=path.join(home,'NowayShot.exe')
 const files=new Map()
-const drafts=path.join(app.getPath('userData'),'autosave.nshot')
-let win,projectPath,dirty=false,recording=false,task,exported,temp,previewId,cache=Promise.resolve()
+const D=require('./document')
+const {Projects}=require('./projects')
+const projects=new Projects(app.getPath('userData'),{
+  progress:value=>send('loading',value),
+  prompt:async()=>0===(await dialog.showMessageBox(win,{type:'warning',message:'A previous editor left a lock on this project.',
+    detail:'Only recover the lock if no other computer or Studio window is writing to this project.',
+    buttons:['Recover lock','Cancel'],defaultId:1,cancelId:1})).response
+})
+let queue=Promise.resolve(),busy=0
+function serial(fn){
+  return (...args)=>{
+    busy++
+    const pending=queue.then(()=>fn(...args)).finally(()=>busy--)
+    queue=pending.catch(()=>{})
+    return pending
+  }
+}
+function entries(ids){
+  return ids.map(id=>{
+    const a=files.get(id)
+    if(!a||id===previewId)throw Error('Unknown project media.')
+    return a
+  })
+}
+function activate({project,assets,copy}){
+  files.clear()
+  previewId=null
+  for(const a of assets)files.set(a.id,a)
+  return {project,items:assets.map(present),copy}
+}
+let win,dirty=false,recording=false,task,exported,temp,previewId
 protocol.registerSchemesAsPrivileged([{scheme:'noway',privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true,corsEnabled:true}}])
 app.setAppUserModelId('Noway.Shot.Studio')
 if(!app.requestSingleInstanceLock())app.quit()
@@ -32,29 +61,15 @@ function present(a){
   const {file,...publicData}=a
   return {...publicData,url:'noway://media/'+a.id}
 }
-function local(file){
-  if(typeof file!=='string'||!path.isAbsolute(file)||/^[\\/]{2}/.test(file)||file.includes('\0')||
-    (process.platform==='win32'&&!/^[A-Za-z]:[\\/][^:]*$/.test(file)))throw Error('Choose media from a local drive.')
-  return path.normalize(file)
-}
+const local=D.local
 async function read(file,max=6000000){
-  if((await f.stat(file)).size>max)throw Error('File too large.')
-  return (await f.readFile(file,'utf8')).replace(/^\uFEFF/,'')
+  return (await D.readText(file,max)).replace(/^\uFEFF/,'')
 }
 async function importOne(file){
   file=local(file)
-  const previous=Array.from(files.values()).find(a=>a.file===file&&a.id!==previewId)
+  const previous=Array.from(files.values()).find(a=>a.file===file&&a.id!==previewId&&!a.offline)
   if(previous)return previous
-  const asset=await media.inspect(file)
-  if(asset.type==='video'&&file.endsWith('.mp4')){
-    try{
-      const raw=JSON.parse(await read(file.slice(0,-4)+'.nowayshot',40000000))
-      if(raw.video===asset.name&&Array.isArray(raw.effects?.Points)){
-        asset.clicks=raw.effects.Points.filter(p=>p?.Click&&p.T>=0&&p.X>=0&&p.X<=10000&&p.Y>=0&&p.Y<=10000)
-          .slice(0,3000).map(p=>({t:p.T/1000,x:p.X/10000,y:p.Y/10000}))
-      }
-    }catch{}
-  }
+  const asset=await D.inspect(file)
   files.set(asset.id,asset)
   return asset
 }
@@ -67,39 +82,6 @@ async function loadMedia(list){
     catch(e){warnings.push(path.basename(file)+' · '+e.message.slice(-160))}
   }
   return {items,warnings}
-}
-async function writeAtomic(file,text){
-  const tmp=file+'.'+randomUUID()+'.tmp'
-  try{
-    await f.writeFile(tmp,text,{flag:'wx'})
-    await f.rename(tmp,file)
-  }finally{await f.rm(tmp,{force:true}).catch(()=>{})}
-}
-function serialize(p,ids){
-  const assets=[...new Set(ids)].map(id=>files.get(id)).filter(Boolean)
-  const project=S.clean(p,assets)
-  return JSON.stringify({project,media:assets.map(({id,file})=>({id,file}))})
-}
-async function readProject(file){
-  const saved=JSON.parse(await read(file))
-  if(!Array.isArray(saved.media)||saved.media.length>500||saved.project?.version!==1)throw Error('Invalid Studio file.')
-  const entries=[],mapping=new Map()
-  for(const row of saved.media){
-    let src=local(row.file)
-    if(!fs.existsSync(src)){
-      const selected=await dialog.showOpenDialog(win,{title:'Locate missing media · '+path.basename(src),properties:['openFile'],filters:[{name:'Local media',extensions:media.mediaTypes}]})
-      if(selected.canceled)throw Error('Open cancelled. Your current project was kept.')
-      src=selected.filePaths[0]
-    }
-    send('loading',path.basename(src))
-    const item=await importOne(src)
-    mapping.set(row.id,item.id)
-    entries.push(item)
-  }
-  for(const row of [...saved.project.clips,...saved.project.layers])if(row.asset)row.asset=mapping.get(row.asset)
-  const project=S.clean(saved.project,entries)
-  projectPath=file===drafts?null:file
-  return {project,items:entries.map(present)}
 }
 async function openRecorder(){
   if(recording||task)throw Error('Finish the active task first.')
@@ -142,6 +124,8 @@ async function exportVideo(raw,pictures,mode){
     const dest=mode==='preview'?path.join(temp,randomUUID()+'.mp4'):await choose(p.name,mode)
     if(!dest)return null
     if(fs.existsSync(dest))throw Error('Choose a new file name. Existing files are protected.')
+    const used=new Set([...p.clips,...p.layers].map(row=>row.asset).filter(Boolean))
+    await D.verify(entries([...used]))
     const stats=await media.render(p,Array.from(files.values()),pictures,mode,dest,task.signal,n=>send('progress',n))
     if(mode==='preview'){
       const old=files.get(previewId)
@@ -159,7 +143,7 @@ async function create(){
   temp=await f.mkdtemp(path.join(os.tmpdir(),'Noway-preview-'))
   protocol.handle('noway',req=>{
     const url=new URL(req.url),a=files.get(url.pathname.slice(1))
-    if(url.host!=='media'||!a)return new Response(null,{status:404})
+    if(url.host!=='media'||!a||a.offline)return new Response(null,{status:404})
     const range=req.headers.get('range')
     return net.fetch(pathToFileURL(a.file).href,{headers:range?{Range:range}:{}})
   })
@@ -173,10 +157,11 @@ async function create(){
   win.webContents.on('will-attach-webview',e=>e.preventDefault())
   win.on('close',e=>{
     if(task||recording){e.preventDefault();send('error','Finish the recording or cancel your export first.');return}
+    if(busy){e.preventDefault();send('error','Wait for the project operation to finish.');return}
     if(!dirty)return
     const result=dialog.showMessageBoxSync(win,{type:'question',message:'Save your project before closing?',buttons:['Save project','Keep editing','Discard changes'],cancelId:1,defaultId:0})
     if(result!==2){e.preventDefault();if(result===0)send('saveClose')}
-    else try{fs.rmSync(drafts,{force:true})}catch{}
+    else{e.preventDefault();serial(async()=>{await projects.clearDrafts(projects.active);dirty=false})().then(()=>win.close(),err=>send('error',err.message))}
   })
   ipcMain.on('studio:dirty',(event,value)=>{if(trusted(event.sender))dirty=!!value})
   handle('import',async()=>{
@@ -186,32 +171,52 @@ async function create(){
   handle('drop',loadMedia)
   handle('record',openRecorder)
   handle('classic',async()=>{const result=await shell.openPath(recorder);if(result)throw Error(result)})
-  handle('open',async()=>{
-    const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Noway Studio project',extensions:['nshot']}]})
-    if(!result.canceled)return readProject(result.filePaths[0])
-  })
-  handle('save',async(p,ids,as)=>{
-    const file=(!as&&projectPath)||await choose(p.name,'nshot')
+  handle('open',serial(async copy=>{
+    const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Studio projects and templates',extensions:['nshot','nstemplate']}]})
+    if(!result.canceled)return activate(await projects.open(result.filePaths[0],copy))
+  }))
+  handle('save',serial(async(p,ids,as)=>{
+    const file=(!as&&projects.active.file)||await choose(p.name+(as?' - copy':''),'nshot')
     if(!file)return false
-    await writeAtomic(file,serialize(p,ids))
-    projectPath=file
-    dirty=false
-    await cache
-    await f.rm(drafts,{force:true})
+    if(as&&file===projects.active.file)throw Error('Choose a new name for the copy.')
+    return projects.save(p,entries(ids),file)
+  }))
+  handle('template',serial(async(p,ids)=>{
+    const file=await choose(p.name,'nstemplate')
+    if(!file)return false
+    await projects.template(p,entries(ids),file)
     return true
-  })
-  handle('reset',async()=>{await cache;projectPath=null;dirty=false;files.clear();await f.rm(drafts,{force:true})})
-  handle('backup',(p,ids)=>{
-    const data=serialize(p,ids)
-    cache=cache.catch(()=>{}).then(()=>writeAtomic(drafts,data))
-    return cache
-  })
-  handle('restore',async()=>{
-    if(!fs.existsSync(drafts))return null
-    const answer=await dialog.showMessageBox(win,{message:'Restore your last unsaved edit?',buttons:['Restore','Start fresh'],cancelId:1})
-    if(answer.response===0)return readProject(drafts)
-    await f.rm(drafts,{force:true})
-  })
+  }))
+  handle('pack',serial(async(p,ids)=>{
+    const result=await dialog.showOpenDialog(win,{title:'Choose a location for a new portable folder',properties:['openDirectory','createDirectory']})
+    if(result.canceled)return
+    const dir=await projects.pack(p,entries(ids),result.filePaths[0])
+    shell.showItemInFolder(path.join(dir,'project.nshot'))
+    return path.basename(dir)
+  }))
+  handle('locate',serial(async(id,project,ids)=>{
+    const [old]=entries([id])
+    if(!old.offline)throw Error('Only offline media can be reconnected.')
+    const result=await dialog.showOpenDialog(win,{title:'Locate '+old.name,properties:['openFile'],filters:[{name:'Original media',extensions:media.mediaTypes}]})
+    if(result.canceled)return
+    const next=await D.inspect(result.filePaths[0],old)
+    if(!old.sha256){
+      const answer=await dialog.showMessageBox(win,{type:'warning',message:'This older project has no file fingerprint.',
+        detail:'Check that '+path.basename(next.file)+' is the original for '+old.name+'.',buttons:['Use file','Cancel'],cancelId:1,defaultId:1})
+      if(answer.response)return
+    }
+    const checked=D.clean(project,entries(ids).map(a=>a.id===id?next:a))
+    if(JSON.stringify(checked)!==JSON.stringify(project))throw Error('This media would change your edits. Locate the original.')
+    files.set(id,next)
+    return present(next)
+  }))
+  handle('reset',serial(async()=>{await projects.reset();files.clear();previewId=null}))
+  handle('backup',serial((p,ids)=>projects.backup(p,entries(ids))))
+  handle('history',serial(startup=>projects.history(startup)))
+  handle('restore',serial(async(key,remove)=>{
+    const data=await projects.resolve(key,remove)
+    if(data)return activate(data)
+  }))
   handle('subtitle',async(action,body)=>{
     if(action==='open'){
       const r=await dialog.showOpenDialog(win,{filters:[{name:'Subtitles',extensions:['srt']}]})
@@ -242,4 +247,4 @@ async function create(){
   win.show()
 }
 app.on('window-all-closed',()=>app.quit())
-app.on('will-quit',()=>{if(temp)try{fs.rmSync(temp,{force:true,recursive:true})}catch{}})
+app.on('will-quit',()=>{projects.close();if(temp)try{fs.rmSync(temp,{force:true,recursive:true})}catch{}})

@@ -78,30 +78,16 @@ jobs:
               if (!$app.WaitForExit(10000)) { $app.Kill(); throw "App failed to close" }
             }
           }
-      - name: Install the previous 0.6.0 package
+      - name: Install the previous 1.0.0 beta
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16691457784/zip" > build/previous.zip
-          if (!$LASTEXITCODE) {
-            if ((Get-FileHash build/previous.zip).Hash -ne "0ed98bb158fc32f515fd47e06cd4631ff383705992358be902c5391ce6e4c07f") { throw "Previous package mismatch" }
-            Expand-Archive build/previous.zip build/previous
-            $installer = ".\build\previous\NowayShot-Setup-x64.exe"
-            if ((Get-FileHash $installer).Hash -ne "8540bf149ac83f7afc685fb4b92fc3f9f775775a993843df98ae68e282e03f74") { throw "Unexpected previous installer" }
-          } else {
-            gh repo clone $env:GITHUB_REPOSITORY build/previous
-            Push-Location build/previous
-            git checkout --detach 2df6b6fd8ffc19842dc6fdfc2b522c0751ca5446
-            if ($LASTEXITCODE) { throw "Could not check out previous version" }
-            cmake -S engine/windows -B build/native -A x64
-            cmake --build build/native --config Release --parallel 4
-            ./tools/windows/Package.ps1
-            Pop-Location
-            $installer = ".\build\previous\build\package\NowayShot-Setup-x64.exe"
-          }
+          gh release download v1.0.0-beta.1 -R $env:GITHUB_REPOSITORY -p 'NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe' -O build/previous.exe
+          $installer = "./build/previous.exe"
+          if ($LASTEXITCODE -or (Get-FileHash $installer).Hash -ne "76fef8762c1af8f2a6f49877b97be5e13ae86a46ac24e964db3d47ee740295eb") { throw "Previous package mismatch" }
           $target = Join-Path $env:RUNNER_TEMP "Noway QA"
           $old = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$target""" -Wait -PassThru
-          if ($old.ExitCode -ne 0 -or (Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "0.6.0.0") { throw "Previous version not installed" }
+          if ($old.ExitCode -ne 0 -or (Get-Content "$target\resources\app\package.json" -Raw | ConvertFrom-Json).version -ne "1.0.0-beta.1") { throw "Previous version not installed" }
           Set-Content "$target\Upgrade.nowayshot" "retain"
       - name: Test per-user setup upgrade and removal
         run: |
@@ -111,7 +97,8 @@ jobs:
           if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "1.0.0.0") { throw "Version mismatch" }
           if ((Get-Content "$target\Upgrade.nowayshot") -ne "retain") { throw "Existing project lost" }
           if ((Get-FileHash "$target\NOTICE.txt").Hash -ne (Get-FileHash "NOTICE.txt").Hash) { throw "License notice mismatch" }
-          Write-Host "PASS Upgrade from 0.6.0, project retention and notices"
+          if ((Get-Content "$target\resources\app\package.json" -Raw | ConvertFrom-Json).version -ne "2.0.0-alpha.2") { throw "Studio version mismatch" }
+          Write-Host "PASS Upgrade from 1.0.0 beta, project retention and notices"
           $installed = (Get-FileHash "$target\NowayShot.exe").Hash
           if ($installed -ne (Get-FileHash ".\build\package\NowayShot.exe").Hash) { throw "Installed file mismatch" }
           if (!(Test-Path "$target\NowayShotStudio.exe")) { throw "Missing Studio" }
@@ -135,10 +122,17 @@ jobs:
             ${{ runner.temp }}/NowayUI/*.png
             !${{ runner.temp }}/NowayUI/Take.png
           if-no-files-found: ignore
+      - name: Transfer portable fixture
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Portable-test
+          path: build/portable/
+          retention-days: 3
+          if-no-files-found: error
       - name: Collect tested setup, preview and corresponding source
         run: |
           New-Item -ItemType Directory release | Out-Null
-          Copy-Item build/package/NowayShot-Setup-x64.exe release/NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe
+          Copy-Item build/package/NowayShot-Setup-x64.exe release/NowayShot-Studio-2.0.0-alpha.2-Setup-x64.exe
           Copy-Item build/media/NowayShot-Media-Source.tar.gz release/
           Copy-Item "$env:RUNNER_TEMP\NowayUI\Editor.png" release/Studio-Editor.png
           Copy-Item "$env:RUNNER_TEMP\NowayUI\Welcome.png" release/Studio-Welcome.png
@@ -155,3 +149,21 @@ jobs:
           path: release/
           compression-level: 0
           if-no-files-found: error
+  transfer:
+    runs-on: windows-2022
+    needs: windows
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify project and sources on a second Windows runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./tools/windows/FetchMedia.ps1
+          $env:PATH = "$PWD\build\media;$env:PATH"
+          gh run download $env:GITHUB_RUN_ID -R $env:GITHUB_REPOSITORY -n Portable-test -D Received
+          if ($LASTEXITCODE) { throw "Transfer failed" }
+          node tests/studio/projects.cjs receive Received/project.nshot
+          if ($LASTEXITCODE) { throw "Portable project did not reopen" }

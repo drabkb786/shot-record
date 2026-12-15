@@ -54,6 +54,7 @@ function titles(mode){
 }
 function drawSoon(){cancelAnimationFrame(paintJob);paintJob=requestAnimationFrame(draw)}
 function mediaAt(item,a,pos,rate,volume,inUse){
+  if(a.offline)return null
   const key=item.id+'/'+a.id
   let el=players.get(key)
   if(!el){
@@ -100,6 +101,13 @@ function drawClip(part,w,h,inUse,mix){
     const c=part.c,a=asset(c.asset),t=time-part.start
     const opacity=fadeLevel(t,S.span(c),c.fade)
     const el=mediaAt(c,a,c.in+t*c.speed,c.speed,c.volume*opacity*mix,inUse)
+    if(a.offline){
+      ctx.save()
+      ctx.fillStyle='#292734';ctx.fillRect(0,0,w,h)
+      ctx.fillStyle='#ffc68e';ctx.textAlign='center';ctx.font='26px Segoe UI'
+      ctx.fillText('Offline · '+a.name,w/2,h/2,w*.85)
+      ctx.restore()
+    }
     if(el){
       const sw=el.videoWidth||el.naturalWidth,sh=el.videoHeight||el.naturalHeight
       const rotated=c.rotate%180!==0

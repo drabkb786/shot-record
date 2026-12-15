@@ -43,14 +43,14 @@ function run(tool,args,{signal,limit=8000000,onProgress,timeout=0}={}){
 const common=['-hide_banner','-loglevel','error','-nostdin','-n']
 const input=['-protocol_whitelist','file','-threads','2']
 async function probe(file,signal){
-  const data=JSON.parse(await run('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','stream=codec_name,codec_type,width,height,duration:stream_disposition=attached_pic:format=duration','-of','json',file],{timeout:45000,signal}))
+  const data=JSON.parse(await run('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','stream=codec_name,codec_type,width,height,duration:stream_disposition=attached_pic:stream_side_data=rotation:format=duration','-of','json',file],{timeout:45000,signal}))
   const video=data.streams?.find(s=>s.codec_type==='video'&&!s.disposition?.attached_pic)
   const audio=data.streams?.find(s=>s.codec_type==='audio')
   const still=imageTypes.includes(path.extname(file).slice(1).toLowerCase())
   const duration=still?5:Number(data.format?.duration||video?.duration||audio?.duration)
   if((!video&&!audio)||!Number.isFinite(duration)||duration<.04||duration>86400)throw Error('Cannot read this file or its duration.')
   return {name:path.basename(file),type:video?(still?'image':'video'):'audio',duration,audio:!!audio,width:video?.width||0,
-    height:video?.height||0,codec:video?.codec_name||audio?.codec_name,audioCodec:audio?.codec_name||''}
+    height:video?.height||0,rotation:video?.side_data_list?.find(d=>Number.isFinite(d.rotation))?.rotation||0,codec:video?.codec_name||audio?.codec_name,audioCodec:audio?.codec_name||''}
 }
 async function inspect(file){
   if(!mediaTypes.includes(path.extname(file).slice(1).toLowerCase())||file.toLowerCase().endsWith('.partial.mp4'))throw Error('Choose a finished media file.')

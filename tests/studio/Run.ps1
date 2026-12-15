@@ -7,6 +7,9 @@ $env:PATH = "$Installed\resources\media;$env:PATH"
 New-Item -ItemType Directory -Path $qa -Force | Out-Null
 node tests/studio/render.test.js
 if ($LASTEXITCODE) { throw "Media engine test failed" }
+$env:PORTABLE_OUT = "$PWD\build\portable"
+node tests/studio/projects.cjs
+if ($LASTEXITCODE) { throw "Project protection tests failed" }
 $root = "$Installed\resources\app"
 $package = "$root\package.json"
 $original = [IO.File]::ReadAllBytes($package)

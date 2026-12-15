@@ -82,6 +82,7 @@ const Studio = (() => {
       }
       return v
     })
+    if(raw.markers?.length>999)throw Error('A timeline supports up to 999 markers.')
     p.markers=(Array.isArray(raw.markers)?raw.markers:[]).filter(n=>Number.isFinite(n)&&n>=0&&n<=86400).slice(0,999)
     const ids=new Set()
     for(const row of [...p.clips,...p.layers]){
