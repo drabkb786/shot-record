@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 1 of 15 phases complete**
+**Approved 15 December 2026 · Windows PC first · 2 of 15 phases complete**
 
-**Next up** · [Phase 02 · Project protection and compatibility](docs/studio/phase-01/PROJECTS.md). Start with reliable project reopening and recovery after interrupted saves.
+**Next up** · Phase 03 · Media engine and library. Add collections, search, background previews, proxy editing and bulk relinking.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -18,11 +18,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
   **Results** — [Phase 01 report](docs/studio/phase-01/README.md) · [25 pinned sources](docs/studio/phase-01/SOURCES.md) · [Tests and observed limits](docs/studio/phase-01/TESTS.md) · [Research commit](https://github.com/drabkb786/shot-record/commit/493c5aba1ef7d5d565c95e8d70376a9cfbdffdad) · [Windows checks](https://github.com/drabkb786/shot-record/actions/runs/49371606734)
 
-- [ ] **02 · Project engine and data protection** — Critical
+- [x] **02 · Project engine and data protection** — Critical
 
   Extend non-destructive editing with configurable history, autosave, crash recovery, backups, file locking, project versions, duplication, templates and portable project packages. Preserve access to existing Studio and classic projects.
 
   **Completion check** — Reopen an older project, recover from an interrupted save, restore a previous version and move a packaged project between PCs. Verify original media remains unchanged.
+
+  **Results** — [Project and recovery guide](docs/studio/phase-02/README.md) · [Test report](docs/studio/phase-02/TESTS.md) · [Project engine](https://github.com/drabkb786/shot-record/commit/8753d7df851a9c22dabd675e953857ac9925cff3) · [Tested revision](https://github.com/drabkb786/shot-record/commit/f278435618be54f42531c08ef6bc00cc158aadc3) · [Windows upgrade and transfer](https://github.com/drabkb786/shot-record/actions/runs/49479792670)
 
 - [ ] **03 · Media engine and library** — Critical
 

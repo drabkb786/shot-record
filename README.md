@@ -6,7 +6,9 @@ Record a screen, window or selected area, then cut a tutorial, add narration and
 
 **[Studio 2.0 roadmap · 15 phases](ROADMAP.md)** tracks the next Windows-first release. Recording, editing, effects, audio and rendering come before the full interface redesign in Phase 13.
 
-**[Phase 01 research and tests](docs/studio/phase-01/README.md)** · The beta can save a project with 501 media references that it cannot reopen. Keep at most 500 files in each project’s media bin and keep an earlier save. Preserve any oversized project with its original media for recovery.
+**[Studio 2.0 Alpha 2 · Windows test installer](https://github.com/drabkb786/shot-record/actions/runs/49479792670/artifacts/16851342303)** · [Projects and recovery](docs/studio/phase-02/README.md) · [Test results](docs/studio/phase-02/TESTS.md)
+
+This unsigned test build upgrades the per-user installation. Sign in to GitHub, extract the Actions ZIP and run `NowayShot-Studio-2.0.0-alpha.2-Setup-x64.exe`. Actions downloads expire. The public beta still has a [500-file reopening limit](docs/studio/phase-01/TESTS.md). For a larger project, keep the original media, open the beta project in Alpha 2 and save a separate copy. The beta cannot read new-format projects.
 
 **Windows 1.0.0 Beta 1** is an unsigned preview for 64-bit Windows 10 version 1903 or later and Windows 11. The recorder uses .NET Framework 4.8 and Media Foundation. N editions may need the Media Feature Pack. Windows may show an unknown publisher warning. Keep a backup of important projects.
 

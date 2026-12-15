@@ -1,5 +1,7 @@
 # Noway Shot Studio 1.0.0 Beta 1
 
+The [Phase 02 project guide](phase-02/README.md) covers the separate Studio 2.0 alpha, including recovery of older projects. This guide describes the public beta.
+
 ## Install and start
 
 Download **NowayShot-Studio-1.0.0-beta.1-Setup-x64.exe** from [GitHub Releases](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1). The source archive and media ZIP are for developers. You only need the installer.

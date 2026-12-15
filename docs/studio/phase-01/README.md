@@ -6,7 +6,7 @@
 
 **Protect the project before expanding the editor.** Studio can save a project containing 501 media references that its own reader rejects. Fix that first. Then give each asset a persistent identity and each edit a defined time coordinate. The same work supports camera overlays, subtitles, masks, click zooms and multitrack audio.
 
-**For anyone using Beta 1 today** — Keep at most 500 files in one project's media bin and preserve an earlier save. If a larger project fails to open, keep it intact along with the originals. The proposed recovery reader belongs to Phase 02.
+**For anyone using Beta 1 today** — Keep at most 500 files in one project's media bin and preserve an earlier save. If a larger project fails to open, keep it intact along with the originals. Use the [Phase 02 recovery guide](../phase-02/README.md) to open an oversized beta project as a copy.
 
 ## Scope and evidence
 

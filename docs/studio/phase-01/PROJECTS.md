@@ -2,7 +2,7 @@
 
 [Phase 01 report](README.md) · [Reproduction data](TESTS.md) · [Roadmap](../../../ROADMAP.md)
 
-**Status** — Proposed design. Phase 02 implementation has not started. The beta file format and installer remain unchanged.
+**Historical Phase 01 proposal** · See the [Phase 02 guide](../phase-02/README.md) and [test results](../phase-02/TESTS.md) for implemented behavior. The tables below retain the original design goals, including work assigned to later phases.
 
 ## First regression to fix
 
