@@ -64,31 +64,20 @@ function select(item,jump=false){
   inspector();timeline()
   for(const key of ['delete','duplicate'])$('[data-do='+key+']').disabled=!current()
 }
-function assetCard(a){
-  const name=escaped(a.name)
-  if(a.offline)return '<div class="asset missing" data-asset="'+a.id+'" title="'+escaped(a.reason)+'"><div class="pic">Offline</div><div class="file">'+name+'</div><div class="row">'+btn('locate','Locate','','add')+btn('removeAsset','×','','add','Remove unused media')+'</div></div>'
-  return `<div class="asset" draggable="true" data-asset="${a.id}" title="${name}"><div class="pic">
-    ${a.thumb?`<img src="${a.thumb}" draggable="false">`:icon('music')}<small>${a.type==='image'?'Image':S.clock(a.duration,'short')}</small>
-    ${btn('addMedia','', 'plus','','Add to timeline')}</div><div class="file">${name}</div>
-    <div class="row">${a.type!=='audio'?btn('addPip','Overlay','','add'):''}${a.audio&&a.type!=='audio'?btn('addMusic','Audio','','add'):''}${a.type==='audio'?btn('addMusic','Add audio','','add'):''}<div class="spacer"></div>${btn('removeAsset','×','','add','Remove unused media')}</div></div>`
-}
 function renderBin(){
   const top=bin.scrollTop
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab))
   if(tab==='Media'){
-    const count=assets.filter(a=>a.offline).length
-    bin.innerHTML=(count?'<p class="missing">'+count+' offline · Locate original files to reconnect them.</p>':'')+btn('import','Import media','plus','wide secondary')+
-      `<div class="subhead">Project files <small>${assets.length} items</small></div>`+
-      (assets.length?`<div class="binItems">${assets.filter(a=>a.offline).concat(assets.filter(a=>!a.offline)).map(assetCard).join('')}</div>`:
-        `<div class="empty">${icon('media')}<br>Drop videos, images or audio<br>MP4 · MOV · WAV · MP3 · PNG</div>`)+
-      `<div style="margin-top:15px">${option('classic','Recorder & classic editor','Open a .nowayshot project, recover a take or run batch exports.','movie')}</div>`
+    bin.innerHTML=libraryPane()
+    bindLibrary()
   }else if(tab==='Text'){
     bin.innerHTML=option('title','Add title','A movable text layer','text')+option('caption','Add subtitle','Caption at the playhead','text')+
       option('openSrt','Import subtitles','Create timed captions from SRT','folder')+option('saveSrt','Save SRT','Export titles and subtitles','save')+
       '<p>Drag selected text in the viewer. Trim either edge on the timeline.</p>'
   }else if(tab==='Audio'){
+    const view=catalogView()
     bin.innerHTML=option('import','Import audio','Music, narration or video with audio','plus')+option('voice','Voiceover','Record from the playhead and stop to add a track','mic')+
-      '<div class="binItems">'+assets.filter(a=>a.audio).map(assetCard).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
+      '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
     bin.innerHTML=option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
       option('autoZoom','Zoom on clicks','Use click positions from a tracked take.','fx')+
@@ -201,15 +190,43 @@ function addLayer(kind){
     project.layers.push(layer);selected=layer.id
   })
 }
-function appendAssets(result,fromRecorder=false){
+function appendAssets(result,fromRecorder=false,binOnly=false){
   if(!result)return
   const count=new Set([...IDs(),...result.items.map(a=>a.id)]).size
   if(count>S.maxMedia)throw Error('Import fewer files or remove unused media. The project limit is 10,000 files.')
-  for(const a of result.items)if(!asset(a.id))assets.push(a)
+  if(!result.items.length){if(result.warnings.length)notice(result.warnings.slice(0,3).join('\n'),true);return}
+  const existing=new Set(IDs())
+  const added=result.items.filter(a=>!existing.has(a.id))
+  const hashes=new Set(assets.map(a=>a.sha256).filter(Boolean))
+  let copies=0
+  for(const a of added){
+    if(hashes.has(a.sha256))copies++
+    hashes.add(a.sha256)
+    assets.push(a)
+  }
+  resetCatalog();prepareMedia(added)
   const first=!project.clips.length
   $('#message').hidden=true
   tab='Media'
-  if(fromRecorder&&result.items[0]){
+  if(binOnly){
+    const groups=new Map()
+    for(const a of result.items)if(a.binFolder){
+      if(!groups.has(a.binFolder))groups.set(a.binFolder,[])
+      groups.get(a.binFolder).push(a.id)
+    }
+    if(groups.size)change(()=>{
+      const lib=project.library??=emptyGroups()
+      const moving=new Set(result.items.map(a=>a.id))
+      const index=new Map(lib.folders.map(g=>[g.name,g]))
+      for(const g of lib.folders)g.ids=g.ids.filter(id=>!moving.has(id))
+      for(const [name,ids] of groups){
+        if(index.has(name))index.get(name).ids.push(...ids)
+        else lib.folders.push({name,ids})
+      }
+    })
+    else{markDirty(true);paint()}
+    notice('Imported '+added.length+' files · '+groups.size+' project folders')
+  }else if(fromRecorder&&result.items[0]){
     change(()=>{
       addAsset(result.items[0])
       if(result.items[1])addAsset(result.items[1],'pip')
@@ -220,8 +237,9 @@ function appendAssets(result,fromRecorder=false){
       time=0;selected=project.clips[0].id
     })
   }else{markDirty(true);paint()}
-  if(result.warnings.length)notice(result.warnings.join('\n'),true)
-  else if(!first&&!fromRecorder)notice('Imported. Click + to append, or drag media onto a track.')
+  if(result.warnings.length)notice(result.warnings.length+' skipped · '+result.warnings.slice(0,3).join('\n'),true)
+  else if(copies)notice(copies+' duplicate files detected. Use the Duplicates filter to review them.',true)
+  else if(!binOnly&&!first&&!fromRecorder)notice('Imported. Click + to append, or drag media onto a track.')
 }
 
 const leftEdge=96
@@ -373,7 +391,7 @@ bin.ondragstart=e=>{
 bin.ondragend=()=>{dragKey=null}
 bin.ondblclick=e=>{
   const card=e.target.closest('[data-asset]')
-  if(card&&!e.target.closest('button'))change(()=>addAsset(asset(card.dataset.asset)))
+  if(card&&!card.classList.contains("missing")&&!e.target.closest('button'))change(()=>addAsset(asset(card.dataset.asset)))
 }
 document.ondragover=e=>{
   e.preventDefault()
@@ -477,7 +495,7 @@ async function recordVoice(){
       pause();release();voice=null;$('#voice').classList.remove('live');$('#voice').innerHTML=icon('mic')+'Voiceover'
       try{
         const a=await bridge.voice(new Uint8Array(await new Blob(data).arrayBuffer()))
-        assets.push(a)
+        assets.push(a);prepareMedia([a])
         change(()=>{addAsset(a,'music',start);current().volume=1;current().fade=0;time=start})
         notice('Narration added to the audio track.')
       }catch(e){notice(e.message,true)}
@@ -496,15 +514,21 @@ async function action(key,b){
   switch(key){
     case 'record':return job(async()=>appendAssets(await bridge.record(),true))
     case 'classic':return job(()=>bridge.classic())
-    case 'import':return job(async()=>appendAssets(await bridge.importFiles()))
+    case 'import':return job(async()=>appendAssets(await runMedia('Import media',()=>bridge.importFiles())))
+    case 'source':case 'library':case 'favorite':case 'fileAsset':case 'fileAll':case 'renameGroup':case 'deleteGroup':
+    case 'resetFilter':case 'duplicates':case 'prevPage':case 'nextPage':case 'toggleProxy':case 'showSource':
+    case 'makeProxy':case 'stopProxy':case 'retryJob':case 'batchProxy':case 'cancelProxies':case 'clearCache':
+    case 'folder':case 'relink':case 'sequences':case 'sequence':case 'convert':return job(()=>libraryAction(key,a))
     case 'projects':case 'pack':case 'template':case 'rollback':case 'forget':case 'locate':
     case 'new':case 'open':case 'openCopy':case 'save':case 'saveas':return job(()=>projectAction(key,b,a))
     case 'canvas':return select()
     case 'ratio':return change(()=>project.ratio=b.textContent)
     case 'addMedia':case 'addPip':case 'addMusic':return change(()=>addAsset(a,key==='addPip'?'pip':key==='addMusic'?'music':'clip'))
     case 'removeAsset':
+      if(modal.open)dismiss()
       if([...project.clips,...project.layers].some(x=>x.asset===a.id))return notice('Remove the timeline items using this file first.')
-      assets=assets.filter(x=>x!==a);undos=[];redos=[];markDirty(true);return paint()
+      await bridge.forgetMedia(a.id)
+      assets=assets.filter(x=>x!==a);project=S.clean(project,assets);undos=[];redos=[];markDirty(true);proxyLabel();return paint()
     case 'title':case 'caption':case 'cover':case 'blur':case 'zoomFx':
       addLayer(key==='zoomFx'?'zoom':key);props.querySelector('textarea')?.select();return
     case 'autoZoom':return autoZoom()
@@ -577,12 +601,17 @@ document.addEventListener('keydown',e=>{
     ({' ':'play',s:'cut',i:'trimIn',o:'trimOut',m:'marker',Delete:'delete',ArrowLeft:'back',ArrowRight:'next',Home:'start',End:'end'})[e.key]
   if(key){e.preventDefault();action(key).catch(e=>notice(e.message))}
 })
-modal.oncancel=e=>{if(rendering)e.preventDefault();else dismiss()}
+modal.oncancel=e=>{if(rendering||mediaBusy)e.preventDefault();else dismiss()}
 bridge.listen(({type,value})=>{
+  if(type==='mediaJob')return updateMedia(value)
+  if(type==='mediaProgress'&&$('#mediaStatus')){
+    $('#mediaStatus').textContent=value.name
+    $('progress').value=Math.min(100,value.done/value.total*100)
+  }
   if(type==='loading')notice('Loading '+value)
   if(type==='error')notice(value,true)
   if(type==='saveClose')job(async()=>{if(await save())await bridge.finish()})
   if(type==='progress'&&$('progress')){$('progress').value=value;$('#pct').textContent=value+'% complete'}
 })
-paint()
+proxyLabel();paint()
 job(async()=>{historyView(await bridge.history(true),true)})

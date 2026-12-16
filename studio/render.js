@@ -11,7 +11,7 @@ const mediaTypes=['mp4','mov','m4v','mkv','webm','avi','mp3','wav','aac','m4a','
 const imageTypes=['png','jpg','jpeg','webp','bmp']
 const base=process.env.NODE_ENV==='test'&&!process.versions.electron?'':path.join(process.resourcesPath||__dirname,'media')
 function exe(name){return base?path.join(base,name+'.exe'):name}
-function run(tool,args,{signal,limit=8000000,onProgress,timeout=0}={}){
+function run(tool,args,{signal,limit=8000000,onProgress,onChunk,timeout=0}={}){
   return new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(Error('Cancelled'))
     const proc=spawn(exe(tool),args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
@@ -23,6 +23,7 @@ function run(tool,args,{signal,limit=8000000,onProgress,timeout=0}={}){
     proc.on('error',err=>{issue=err.message})
     proc.stderr.on('data',b=>{stderr=(stderr+b).slice(-1800)})
     proc.stdout.on('data',b=>{
+      if(onChunk){onChunk(b);return}
       if(onProgress){
         for(const m of String(b).matchAll(/out_time_us=(\d+)/g))onProgress(Number(m[1])/1e6)
       } else {
@@ -43,35 +44,50 @@ function run(tool,args,{signal,limit=8000000,onProgress,timeout=0}={}){
 const common=['-hide_banner','-loglevel','error','-nostdin','-n']
 const input=['-protocol_whitelist','file','-threads','2']
 async function probe(file,signal){
-  const data=JSON.parse(await run('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','stream=codec_name,codec_type,width,height,duration:stream_disposition=attached_pic:stream_side_data=rotation:format=duration','-of','json',file],{timeout:45000,signal}))
+  const data=JSON.parse(await run('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','stream=index,codec_name,codec_type,width,height,duration,time_base,start_time,avg_frame_rate,nb_frames,sample_rate,channels,pix_fmt:stream_disposition=attached_pic:stream_side_data=rotation:format=duration,bit_rate,format_name','-of','json',file],{timeout:45000,signal}))
   const video=data.streams?.find(s=>s.codec_type==='video'&&!s.disposition?.attached_pic)
   const audio=data.streams?.find(s=>s.codec_type==='audio')
   const still=imageTypes.includes(path.extname(file).slice(1).toLowerCase())
   const duration=still?5:Number(data.format?.duration||video?.duration||audio?.duration)
   if((!video&&!audio)||!Number.isFinite(duration)||duration<.04||duration>86400)throw Error('Cannot read this file or its duration.')
   return {name:path.basename(file),type:video?(still?'image':'video'):'audio',duration,audio:!!audio,width:video?.width||0,
+    format:data.format?.format_name?.split(',')[0]||'',bitrate:Number(data.format?.bit_rate)||0,
+    videoIndex:video?.index,audioIndex:audio?.index,videoStart:Number(video?.start_time)||0,audioStart:Number(audio?.start_time)||0,
+    rate:video?.avg_frame_rate||'',timeBase:video?.time_base||'',audioBase:audio?.time_base||'',
+    frames:Number(video?.nb_frames)||0,pixelFormat:video?.pix_fmt||'',sampleRate:Number(audio?.sample_rate)||0,channels:audio?.channels||0,
     height:video?.height||0,rotation:video?.side_data_list?.find(d=>Number.isFinite(d.rotation))?.rotation||0,codec:video?.codec_name||audio?.codec_name,audioCodec:audio?.codec_name||''}
 }
-async function inspect(file){
-  if(!mediaTypes.includes(path.extname(file).slice(1).toLowerCase())||file.toLowerCase().endsWith('.partial.mp4'))throw Error('Choose a finished media file.')
-  const info=await probe(file)
-  const asset={...info,id:randomUUID(),file}
-  if(info.type!=='audio'){
-    const png=await run('ffmpeg',[...common,...input,'-i',file,'-frames:v','1','-vf','scale=248:142:force_original_aspect_ratio=decrease','-c:v','png','-f','image2pipe','pipe:1'],{timeout:40000})
-    if(!png.length)throw Error('No readable image in '+info.name)
-    asset.thumb='data:image/png;base64,'+png.toString('base64')
+async function thumbnail(file,info,signal){
+  const png=await run('ffmpeg',[...common,...input,'-i',file,'-map','0:'+info.videoIndex,'-frames:v','1','-vf',
+    'scale=248:142:force_original_aspect_ratio=decrease','-threads','1','-c:v','png','-f','image2pipe','pipe:1'],{timeout:40000,signal})
+  if(!png.length)throw Error('No readable image in '+info.name)
+  return png
+}
+async function waveform(file,info,signal){
+  const bins=1024,peaks=new Uint16Array(bins)
+  const samples=Math.max(1,Math.round(info.duration*8000))
+  let index=0,tail=-1
+  const update=sample=>{
+    const bin=Math.min(bins-1,Math.floor((index++/samples)*bins))
+    peaks[bin]=Math.max(peaks[bin],Math.abs(sample))
   }
-  if(info.audio&&info.duration<1800){
-    try{
-      const pcm=await run('ffmpeg',[...common,...input,'-i',file,'-vn','-ac','1','-ar','1000','-f','s16le','pipe:1'],{timeout:18000})
-      const count=Math.floor(pcm.length/2),step=Math.max(1,Math.floor(count/500))
-      asset.wave=[]
-      for(let i=0;i<count;i+=step){
-        let peak=0
-        for(let j=i;j<Math.min(i+step,count);j++)peak=Math.max(peak,Math.abs(pcm.readInt16LE(j*2)))
-        asset.wave.push(Math.round(Math.sqrt(peak/32768)*100))
-      }
-    }catch{}
+  const onChunk=b=>{
+    let pos=0
+    if(tail!==-1&&b.length){update((tail|b[0]<<8)<<16>>16);tail=-1;pos++}
+    for(;pos+1<b.length;pos+=2)update(b.readInt16LE(pos))
+    if(pos<b.length)tail=b[pos]
+  }
+  await run('ffmpeg',[...common,...input,'-i',file,'-map','0:'+info.audioIndex,'-vn','-ac','1','-ar','8000','-f','s16le','pipe:1'],{signal,onChunk})
+  if(!index)throw Error('No readable audio samples.')
+  return Array.from(peaks,n=>Math.round(Math.sqrt(n/32768)*100))
+}
+async function inspect(file,{quick=false,signal}={}){
+  if(!mediaTypes.includes(path.extname(file).slice(1).toLowerCase())||file.toLowerCase().endsWith('.partial.mp4'))throw Error('Choose a finished media file.')
+  const info=await probe(file,signal)
+  const asset={...info,id:randomUUID(),file}
+  if(!quick){
+    if(info.type!=='audio')asset.thumb='data:image/png;base64,'+(await thumbnail(file,info,signal)).toString('base64')
+    if(info.audio)asset.wave=await waveform(file,info,signal)
   }
   return asset
 }
@@ -230,4 +246,4 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
     await f.rm(work,{recursive:true,force:true}).catch(()=>{})
   }
 }
-module.exports={mediaTypes,probe,inspect,graph,render,run}
+module.exports={mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}

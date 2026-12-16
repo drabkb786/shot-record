@@ -55,7 +55,8 @@ function titles(mode){
 function drawSoon(){cancelAnimationFrame(paintJob);paintJob=requestAnimationFrame(draw)}
 function mediaAt(item,a,pos,rate,volume,inUse){
   if(a.offline)return null
-  const key=item.id+'/'+a.id
+  const proxy=useProxies&&a.proxy
+  const key=item.id+'/'+a.id+(proxy?'/proxy':'')
   let el=players.get(key)
   if(!el){
     el=document.createElement(a.type==='image'?'img':a.type)
@@ -64,9 +65,15 @@ function mediaAt(item,a,pos,rate,volume,inUse){
       el.onloadedmetadata=el.onloadeddata=el.onseeked=drawSoon
     }else el.onload=drawSoon
     el.onerror=()=>{
+      if(proxy&&a.proxy===proxy){
+        a.proxy=null;a.jobs.proxy={status:'failed',error:'Proxy playback failed. Rebuild the proxy.'}
+        players.delete(key);el.pause?.();drawSoon();refreshLibrary()
+        notice('Using the original. Proxy playback failed for '+a.name)
+        return
+      }
       if(!failed.has(a.id)){failed.add(a.id);notice('Live preview unavailable for '+a.name+'. Use Render preview to check the output.')}
     }
-    el.src=a.url
+    el.src=proxy||a.url
     players.set(key,el)
   }
   inUse.add(key)

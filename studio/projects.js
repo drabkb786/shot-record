@@ -80,7 +80,8 @@ async function adjacent(file){
 function fresh(){return {id:randomUUID(),session:randomUUID()}}
 const recordPattern=/^(\d+)-([0-9a-f-]{36})-([0-9a-f-]{36})\.(saved|draft|pending)$/
 class Projects{
-  constructor(dir,{progress,prompt}={}){
+  constructor(dir,{progress,prompt,quick=false}={}){
+    this.quick=quick
     this.root=path.join(dir,'Projects')
     this.active=fresh()
     this.progress=progress
@@ -109,7 +110,7 @@ class Projects{
     }
     try{
       if(editable&&(await D.read(file)).stamp!==source.stamp)throw Error('Project changed while opening. Try again.')
-      const data=await D.hydrate(doc,file,this.progress)
+      const data=await D.hydrate(doc,file,this.progress,this.quick)
       next.base=doc
       await this.switch(next,!copy)
       return {...data,copy:!editable}

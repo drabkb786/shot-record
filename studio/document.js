@@ -45,13 +45,17 @@ async function readText(file,max=maxBytes){
     return buf.toString('utf8',0,count)
   }finally{await fd.close()}
 }
+function streamInfo(a){
+  const keys=['format','bitrate','videoIndex','audioIndex','videoStart','audioStart','rate','timeBase','audioBase','frames','pixelFormat','sampleRate','channels']
+  return Object.fromEntries(keys.filter(k=>Number.isFinite(a[k])||typeof a[k]==='string'&&a[k].length<100).map(k=>[k,a[k]]))
+}
 function placeholder(row,p){
   const ext=extension(row.file)
   const type=row.type||(['png','jpg','jpeg','webp','bmp'].includes(ext)?'image':
     ['mp3','wav','aac','m4a','flac','ogg','opus'].includes(ext)?'audio':'video')
   const used=row.duration?[]:[...p.clips,...p.layers].filter(c=>c.asset===row.id)
   const duration=row.duration??Math.max(5,...used.map(c=>c.out??((c.offset||0)+c.len)))
-  return {id:row.id,name:row.name||path.basename(row.file),type,duration,audio:row.audio??type!=='image',
+  return {...streamInfo(row),id:row.id,name:row.name||path.basename(row.file),type,duration,audio:row.audio??type!=='image',
     width:row.width||0,height:row.height||0,codec:row.codec||'',audioCodec:row.audioCodec||'',rotation:row.rotation||0,
     bytes:row.bytes,mtime:row.mtime,sha256:row.sha256,clicks:row.clicks,offline:true}
 }
@@ -110,8 +114,10 @@ function encode({base,id,kind='project'},project,assets){
   if(project.version!==1)throw Error('Unsupported editor version.')
   const p=clean(project,assets)
   const previous=base?.project
-  const rows=assets.map(({id,name,file,sha256,mtime,bytes,type,duration,audio,width,height,codec,audioCodec,rotation,clicks})=>
-    ({id,name,file,sha256,mtime,bytes,type,duration,audio,width,height,codec,audioCodec,rotation,clicks}))
+  const rows=assets.map(a=>{
+    const {id,name,file,sha256,mtime,bytes,type,duration,audio,width,height,codec,audioCodec,rotation,clicks}=a
+    return {id,name,file,sha256,mtime,bytes,type,duration,audio,width,height,codec,audioCodec,rotation,clicks,...streamInfo(a)}
+  })
   const {checksum,...other}=base||{}
   const body={...other,format:2,id,kind,revision:randomUUID(),parent:base?.format===2&&base.id===id?base.revision:null,
     savedAt:Date.now(),project:{...previous,...p,version:2,clips:mergeRows(previous?.clips,p.clips),layers:mergeRows(previous?.layers,p.layers)},
@@ -119,13 +125,13 @@ function encode({base,id,kind='project'},project,assets){
   const text=JSON.stringify({...body,checksum:digest(JSON.stringify(body))})
   return {text,doc:decode(text),stamp:digest(text)}
 }
-async function inspect(file,row={},cache=new Map()){
+async function inspect(file,row={},cache=new Map(),options={}){
   file=local(file)
   const ext=extension(file)
-  const identity=await fingerprint(file)
+  const identity=await fingerprint(file,options.signal)
   if(row.sha256&&identity.sha256!==row.sha256)throw Error('Different file contents. Locate the original media.')
   const key=identity.sha256+'.'+ext
-  if(!cache.has(key))cache.set(key,media.inspect(file))
+  if(!cache.has(key))cache.set(key,media.inspect(file,options))
   const info=await cache.get(key)
   const asset={...info,...identity,id:row.id||randomUUID(),file,name:row.name||path.basename(file)}
   if(row.clicks)asset.clicks=row.clicks
@@ -140,7 +146,7 @@ async function inspect(file,row={},cache=new Map()){
   }
   return asset
 }
-async function hydrate(doc,file,progress=()=>{}){
+async function hydrate(doc,file,progress=()=>{},quick=false){
   const portable=doc.format===2&&doc.kind==='portable'
   const root=portable?await f.realpath(path.dirname(file)):null
   const assets=[],cache=new Map()
@@ -156,7 +162,7 @@ async function hydrate(doc,file,progress=()=>{}){
             if((await f.lstat(entry)).isSymbolicLink()||path.relative(entry,await f.realpath(entry)))throw Error('Media outside the package.')
           }
         }
-        const a=await inspect(src,row,cache)
+        const a=await inspect(src,row,cache,{quick})
         if(a.type!=='image'&&(doc.project.clips.some(c=>c.asset===a.id&&c.out>a.duration+.001)||
           doc.project.layers.some(l=>l.asset===a.id&&(l.offset||0)+l.len>a.duration+.001))){
           throw Error('The file is shorter than the saved edit.')

@@ -63,6 +63,60 @@ const Studio = (() => {
       audioFx:pick(opts.audioFx,audioFx),volume:val(opts.volume,type==='music'?.4:0,0,2),fade:val(opts.fade,type==='music'?.35:0,0,4),
       box:opts.box!==false,opacity:val(opts.opacity,1,.1,1),zoom:val(opts.zoom,1.8,1.05,4)}
   }
+  function libraryData(raw,assets){
+    const valid=new Set(assets.map(a=>a.id))
+    const ids=list=>{
+      if(!Array.isArray(list)||list.length>maxMedia)throw Error('Invalid library membership.')
+      return [...new Set(list.filter(id=>valid.has(id)))]
+    }
+    const grouped=new Set()
+    function groups(rows,single){
+      if(!Array.isArray(rows)||rows.length>maxMedia)throw Error('Invalid library groups.')
+      const names=new Set()
+      return rows.map(g=>{
+        if(typeof g?.name!=='string'||!g.name.trim()||g.name.length>1024||names.has(g.name))throw Error('Invalid or duplicate folder or collection.')
+        names.add(g.name)
+        const members=ids(g.ids)
+        if(single)for(const id of members){
+          if(grouped.has(id))throw Error('A file can have one project folder.')
+          grouped.add(id)
+        }
+        return {name:g.name,ids:members}
+      })
+    }
+    return {favorites:ids(raw.favorites),folders:groups(raw.folders,true),collections:groups(raw.collections,false)}
+  }
+  function libraryView(project,assets,view,query,sort){
+    const lib=project.library||{favorites:[],folders:[],collections:[]}
+    const hashes=new Map(),labels=new Map(),favorites=new Set(lib.favorites)
+    for(const a of assets)if(a.sha256)hashes.set(a.sha256,(hashes.get(a.sha256)||0)+1)
+    for(const g of [...lib.folders,...lib.collections])for(const id of g.ids){
+      if(!labels.has(id))labels.set(id,[])
+      labels.get(id).push(g.name)
+    }
+    const duplicate=a=>hashes.get(a.sha256)>1
+    const filters=new Map([['favorites',a=>favorites.has(a.id)],['duplicates',duplicate],['offline',a=>a.offline],
+      ['video',a=>a.type==='video'],['image',a=>a.type==='image'],['audio',a=>a.type==='audio'],['proxies',a=>a.proxy]])
+    const [kind,index]=view.split('-')
+    if(kind==='folders'||kind==='collections'){
+      const ids=new Set(lib[kind][index]?.ids)
+      filters.set(view,a=>ids.has(a.id))
+    }
+    const terms=query.toLowerCase().split(/\s+/).filter(Boolean)
+    const entries=view==='recent'?assets.slice(-30).reverse():assets
+    const match=filters.get(view)
+    const rows=entries.filter(a=>{
+      if(match&&!match(a))return false
+      if(!terms.length)return true
+      const search=[a.name,a.folder,a.codec,a.audioCodec,a.type,a.format,a.width+'x'+a.height,...(labels.get(a.id)||[])].join(' ').toLowerCase()
+      return terms.every(q=>search.includes(q))
+    })
+    if(sort==='name')rows.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))
+    else if(sort==='size')rows.sort((a,b)=>(b.bytes||0)-(a.bytes||0))
+    else if(sort==='duration')rows.sort((a,b)=>b.duration-a.duration)
+    else if(view==='all')rows.sort((a,b)=>Number(!!b.offline)-Number(!!a.offline))
+    return {rows,hashes,favorites,displays:assets.filter(duplicate).length}
+  }
   function clean(raw,assets) {
     if(raw?.version!==1 || !Array.isArray(raw.clips)||!Array.isArray(raw.layers)||raw.clips.length>200||raw.layers.length>800)
       throw Error('Invalid Studio project or unsupported version.')
@@ -70,6 +124,7 @@ const Studio = (() => {
     const p={...blank(),name:String(raw.name||'Untitled project').slice(0,90),fps:pick(raw.fps,rates),
       size:pick(raw.size,sizes),ratio:pick(raw.ratio,ratios),quality:pick(raw.quality,['High','Compact','Master']),
       matte:color(raw.matte,'#101224'),padding:val(raw.padding,0,0,.2)}
+    if(raw.library)p.library=libraryData(raw.library,assets)
     p.clips=raw.clips.map(c=>clip(a(c.asset),c))
     p.layers=raw.layers.map(l=>{
       const v=layer(l.type,l.start,l)
@@ -127,6 +182,6 @@ const Studio = (() => {
     return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
-  return {maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio

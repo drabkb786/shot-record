@@ -51,6 +51,7 @@ function loadProject(data){
   if(!data)return
   beforeName=null;beforeInput=null
   resetPlayers(true);failed.clear();assets=data.items;project=data.project;undos=[];redos=[]
+  resetCatalog();prepareMedia(assets)
   selected='';time=0;tab='Media';autoFit=true;firstEdit=0;lastDraft=null;markDirty(!!data.copy);paint()
   $('#message').hidden=true
   const offline=assets.filter(a=>a.offline).length
@@ -116,9 +117,10 @@ async function projectAction(key,b,a){
       return
     }
     case 'locate':{
+      if(modal.open)dismiss()
       const next=await bridge.locate(a.id,project,IDs())
       if(!next)return
-      assets[assets.indexOf(a)]=next;resetPlayers(true);failed.delete(a.id);markDirty(true);paint()
+      assets[assets.indexOf(a)]=next;prepareMedia([next]);resetPlayers(true);failed.delete(a.id);markDirty(true);paint()
       notice('Reconnected '+next.name+'. Save to remember this location.')
       return
     }

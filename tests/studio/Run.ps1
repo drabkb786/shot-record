@@ -10,6 +10,8 @@ if ($LASTEXITCODE) { throw "Media engine test failed" }
 $env:PORTABLE_OUT = "$PWD\build\portable"
 node tests/studio/projects.cjs
 if ($LASTEXITCODE) { throw "Project protection tests failed" }
+node tests/studio/library.cjs
+if ($LASTEXITCODE) { throw "Library and proxy tests failed" }
 $root = "$Installed\resources\app"
 $package = "$root\package.json"
 $original = [IO.File]::ReadAllBytes($package)
@@ -22,7 +24,7 @@ try {
     $studio = Start-Process "$Installed\NowayShotStudio.exe" -PassThru
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $tapped = $false
-    while (!$studio.HasExited -and $timer.Elapsed.TotalSeconds -lt 210) {
+    while (!$studio.HasExited -and $timer.Elapsed.TotalSeconds -lt 300) {
         Start-Sleep -Milliseconds 600
         if ($tapped) { continue }
         $rec = Get-Process -Name NowayShot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$Installed\NowayShot.exe" -and $_.MainWindowHandle.ToInt64() }

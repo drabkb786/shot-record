@@ -28,7 +28,7 @@
 <div id="bin" class="scroll"></div>
 </section>
 <section class="pane viewer">
-<div class="row top"><strong>Preview</strong><div class="spacer"></div><button data-do="canvas" data-icon="frame" id="aspect">16:9</button><button data-do="proof" title="Render a proof with all effects and sound" data-icon="eye">Render preview</button></div>
+<div class="row top"><strong>Preview</strong><button data-do="toggleProxy" id="proxyMode" title="Switch between original and proxy playback">Proxy</button><div class="spacer"></div><button data-do="canvas" data-icon="frame" id="aspect">16:9</button><button data-do="proof" title="Render a proof with all effects and sound" data-icon="eye">Render preview</button></div>
 <div id="stage">
 <canvas id="screen" width="960" height="540"></canvas>
 <div id="welcome">
@@ -71,6 +71,7 @@
 <script src="icons.js"></script>
 <script src="viewer.js"></script>
 <script src="history.js"></script>
+<script src="library.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

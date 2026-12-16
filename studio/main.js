@@ -13,8 +13,12 @@ const home=path.dirname(process.execPath)
 const recorder=path.join(home,'NowayShot.exe')
 const files=new Map()
 const D=require('./document')
+const tools=require('./media-tools')
+const {Background}=require('./background')
+let background
 const {Projects,adjacent}=require('./projects')
 const projects=new Projects(app.getPath('userData'),{
+  quick:true,
   progress:value=>send('loading',value),
   prompt:async()=>0===(await dialog.showMessageBox(win,{type:'warning',message:'A previous editor left a lock on this project.',
     detail:'Only recover the lock if no other computer or Studio window is writing to this project.',
@@ -37,6 +41,7 @@ function entries(ids){
   })
 }
 function activate({project,assets,copy}){
+  background.reset()
   files.clear()
   previewId=null
   for(const a of assets)files.set(a.id,a)
@@ -59,29 +64,63 @@ function handle(name,fn){
 }
 function present(a){
   const {file,...publicData}=a
-  return {...publicData,url:'noway://media/'+a.id}
+  return {...publicData,folder:path.basename(path.dirname(file)),formats:tools.formats(a),url:'noway://media/'+a.id}
 }
 const local=D.local
 async function read(file,max=6000000){
   return (await D.readText(file,max)).replace(/^\uFEFF/,'')
 }
-async function importOne(file){
-  file=local(file)
-  const previous=Array.from(files.values()).find(a=>a.file===file&&a.id!==previewId&&!a.offline)
-  if(previous)return previous
-  const asset=await D.inspect(file)
-  files.set(asset.id,asset)
-  return asset
+function report(done,total,name){
+  send('mediaProgress',{done,total,name})
 }
-async function loadMedia(list){
-  const items=[],warnings=[]
-  if(list.length>200)throw Error('Import up to 200 files at once.')
-  for(const file of list){
-    send('loading',path.basename(file))
-    try{items.push(present(await importOne(file)))}
-    catch(e){warnings.push(path.basename(file)+' · '+e.message.slice(-160))}
+async function mediaTask(fn){
+  if(task)throw Error('Another media job is running.')
+  task=new AbortController()
+  try{return await fn(task.signal)}
+  finally{task=null}
+}
+async function importOne(file){
+  const a=await D.inspect(local(file),{},new Map(),{quick:true})
+  files.set(a.id,a)
+  return a
+}
+async function loadMedia(list,root){
+  if(!root&&list.length>200)throw Error('Import up to 200 files at once, or use Import folder.')
+  return mediaTask(async signal=>{
+    const known=[...files.values()].filter(a=>a.id!==previewId)
+    const result=await tools.importBatch(list,known,signal,report)
+    if(known.length+result.items.filter(a=>!files.has(a.id)).length>S.maxMedia)throw Error('The bin would exceed 10,000 files.')
+    const items=result.items.map(a=>{
+      files.set(a.id,a)
+      const item=present(a)
+      if(root)item.binFolder=path.join(path.basename(root)||'Imported',path.relative(root,path.dirname(a.file))).replaceAll('\\','/')
+      return item
+    })
+    return {items,warnings:result.warnings}
+  })
+}
+async function folderDialog(title){
+  const choose=await dialog.showOpenDialog(win,{title,properties:['openDirectory']})
+  if(!choose.canceled)return D.local(choose.filePaths[0])
+}
+async function createSource(id,format,fps){
+  if(files.size-(files.has(previewId)?1:0)>=S.maxMedia)throw Error('The bin is full.')
+  let a,list
+  if(id){
+    a=entries([id])[0]
+    if(a.offline||!tools.formats(a).includes(format))throw Error('Choose a compatible online source.')
+  }else{
+    const picker=await dialog.showOpenDialog(win,{title:'Select one numbered image series',properties:['openFile','multiSelections'],filters:[{name:'Numbered stills',extensions:media.imageTypes}]})
+    if(picker.canceled)return
+    list=tools.sequenceOrder(picker.filePaths)
+    format='mp4'
   }
-  return {items,warnings}
+  const name=a?path.parse(a.name).name+' - converted':list[0].stem+' sequence'
+  const dest=await choose(name,format)
+  if(!dest)return
+  const result=await mediaTask(signal=>a?tools.convert(a,dest,signal,report):tools.sequence(list.map(r=>r.file),fps,dest,signal,report))
+  files.set(result.id,result)
+  return {items:[present(result)],warnings:[]}
 }
 async function openRecorder(){
   if(recording||task)throw Error('Finish the active task first.')
@@ -140,12 +179,15 @@ async function exportVideo(raw,pictures,mode){
 }
 function trusted(contents){return win&&contents===win.webContents}
 async function create(){
+  background=new Background(app.getPath('userData'),event=>send('mediaJob',event))
   temp=await f.mkdtemp(path.join(os.tmpdir(),'Noway-preview-'))
   protocol.handle('noway',req=>{
     const url=new URL(req.url),a=files.get(url.pathname.slice(1))
-    if(url.host!=='media'||!a||a.offline)return new Response(null,{status:404})
+    if(!a||a.offline)return new Response(null,{status:404})
+    const file=url.host==='media'?a.file:background.pathFor(a,url.host)
+    if(!file)return new Response(null,{status:404})
     const range=req.headers.get('range')
-    return net.fetch(pathToFileURL(a.file).href,{headers:range?{Range:range}:{}})
+    return net.fetch(pathToFileURL(file).href,{headers:range?{Range:range}:{}})
   })
   session.defaultSession.setPermissionCheckHandler((wc,permission,origin,d)=>trusted(wc)&&permission==='media'&&d.mediaType==='audio')
   session.defaultSession.setPermissionRequestHandler((wc,permission,cb,d)=>cb(!!(trusted(wc)&&permission==='media'&&d.mediaTypes?.length===1&&d.mediaTypes[0]==='audio')))
@@ -168,7 +210,42 @@ async function create(){
     const result=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Video, audio and images',extensions:media.mediaTypes}]})
     return result.canceled?null:loadMedia(result.filePaths)
   })
-  handle('drop',loadMedia)
+  handle('drop',list=>loadMedia(list))
+  handle('folder',serial(async()=>{
+    const folder=await folderDialog('Import this folder and its subfolders')
+    if(!folder)return
+    const {root,files:list,skipped}=await mediaTask(signal=>tools.scan(folder,signal))
+    if(!list.length)throw Error('No supported media found.')
+    const result=await loadMedia(list,root)
+    if(skipped)result.warnings.push(skipped+' inaccessible folders skipped.')
+    return result
+  }))
+  handle('relink',serial(async(project,ids)=>{
+    const root=await folderDialog('Find original media inside this folder')
+    if(!root)return
+    const result=await mediaTask(signal=>tools.relink(root,project,entries(ids),signal,report))
+    for(const a of result.items)files.set(a.id,a)
+    return {...result,items:result.items.map(present)}
+  }))
+  handle('convert',serial(createSource))
+  handle('prepare',(ids,auto)=>background.prepare(entries(ids),auto===true))
+  handle('proxy',(ids,action)=>{
+    for(const a of entries(ids)){
+      if(action==='build')background.schedule(a,'proxy')
+      if(action==='cancel')background.cancel(a.id,'proxy')
+    }
+  })
+  handle('forgetMedia',id=>{
+    if(id===previewId)return
+    background.cancel(id)
+    files.delete(id)
+  })
+  handle('mediaStats',()=>background.stats())
+  handle('clearMedia',serial(()=>background.clear()))
+  handle('revealSource',id=>{
+    const [a]=entries([id])
+    if(!a.offline)shell.showItemInFolder(a.file)
+  })
   handle('record',openRecorder)
   handle('classic',async()=>{const result=await shell.openPath(recorder);if(result)throw Error(result)})
   handle('open',serial(async copy=>{
@@ -209,7 +286,7 @@ async function create(){
     if(!old.offline)throw Error('Only offline media can be reconnected.')
     const result=await dialog.showOpenDialog(win,{title:'Locate '+old.name,properties:['openFile'],filters:[{name:'Original media',extensions:media.mediaTypes}]})
     if(result.canceled)return
-    const next=await D.inspect(result.filePaths[0],old)
+    const next=await D.inspect(result.filePaths[0],old,new Map(),{quick:true})
     if(!old.sha256){
       const answer=await dialog.showMessageBox(win,{type:'warning',message:'This older project has no file fingerprint.',
         detail:'Check that '+path.basename(next.file)+' is the original for '+old.name+'.',buttons:['Use file','Cancel'],cancelId:1,defaultId:1})
@@ -220,7 +297,7 @@ async function create(){
     files.set(id,next)
     return present(next)
   }))
-  handle('reset',serial(async()=>{await projects.reset();files.clear();previewId=null}))
+  handle('reset',serial(async()=>{await projects.reset();background.reset();files.clear();previewId=null}))
   handle('backup',serial((p,ids)=>projects.backup(p,entries(ids))))
   handle('history',serial(startup=>projects.history(startup)))
   handle('restore',serial(async(key,remove)=>{
@@ -257,4 +334,4 @@ async function create(){
   win.show()
 }
 app.on('window-all-closed',()=>app.quit())
-app.on('will-quit',()=>{projects.close();if(temp)try{fs.rmSync(temp,{force:true,recursive:true})}catch{}})
+app.on('will-quit',()=>{background?.reset();projects.close();if(temp)try{fs.rmSync(temp,{force:true,recursive:true})}catch{}})

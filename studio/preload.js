@@ -3,6 +3,15 @@ const {contextBridge,ipcRenderer,webUtils}=require('electron')
 const request=(op,...args)=>ipcRenderer.invoke('studio:'+op,...args)
 contextBridge.exposeInMainWorld('studioAPI',{
   importFiles:()=>request('import'),
+  folder:()=>request('folder'),
+  relink:(project,ids)=>request('relink',project,ids),
+  convert:(id,format,fps)=>request('convert',id,format,fps),
+  prepare:(ids,auto)=>request('prepare',ids,auto),
+  proxy:(ids,action)=>request('proxy',ids,action),
+  forgetMedia:id=>request('forgetMedia',id),
+  revealSource:id=>request('revealSource',id),
+  mediaStats:()=>request('mediaStats'),
+  clearMedia:()=>request('clearMedia'),
   drop:files=>request('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
   record:()=>request('record'),
   classic:()=>request('classic'),
