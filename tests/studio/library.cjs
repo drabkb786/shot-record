@@ -35,7 +35,27 @@ function error(a,b){
   for(let i=0;i<a.length;i++)n+=Math.abs(a[i]-b[i])
   return n/a.length
 }
+async function timing(root){
+  const source=path.join(root,'Nonuniform.mp4'),turned=path.join(root,'Portrait.mp4')
+  ff('-f','lavfi','-i','testsrc2=s=1280x720:rate=30000/1001:d=3','-vf','select=not(eq(mod(n\\,5)\\,3))',
+    '-fps_mode','vfr','-c:v','libx264','-preset','veryfast','-threads','2',source)
+  ff('-display_rotation','90','-i',source,'-c','copy',turned)
+  const times=async file=>JSON.parse(await R.run('ffprobe',['-v','error','-show_entries','frame=pts_time','-of','json',file])).frames.map(row=>Number(row.pts_time))
+  const original=await D.inspect(turned,{},new Map(),{quick:true})
+  const dest=path.join(root,'Vertical preview.mp4')
+  const p=await T.proxy(original,dest,undefined,()=>{})
+  assert.equal(Math.abs(original.rotation),90)
+  assert.deepEqual([p.width,p.height,p.frames],[360,640,72])
+  const [a,b]=await Promise.all([times(turned),times(dest)])
+  assert.equal(a.length,72)
+  assert.equal(a.length,b.length)
+  assert.ok(a.some((t,i)=>i>0&&t-a[i-1]>.06))
+  const drift=Math.max(...a.map((t,i)=>Math.abs(t-b[i])))
+  assert.ok(drift<.001)
+  console.log('PASS portrait VFR proxy '+JSON.stringify({frames:a.length,maxDriftSeconds:drift,sourceDuration:original.duration,proxyDuration:p.duration}))
+}
 async function run(root){
+  await timing(root)
   const name=path.join(root,'Sources'),src=path.join(name,'Video')
   await f.mkdir(src,{recursive:true})
   const hd=path.join(src,'Interview.mp4'),sample=process.env.STUDIO_SAMPLE
@@ -50,7 +70,9 @@ async function run(root){
   const scanned=await T.scan(name)
   assert.equal(scanned.files.length,4)
   await assert.rejects(T.scan(name,undefined,3),/smaller/)
-  const {items, warnings}=await T.importBatch([...scanned.files,hd],[])
+  const alias=path.join(root,'Alias.mp4')
+  if(process.platform!=='win32')await f.symlink(hd,alias)
+  const {items,warnings}=await T.importBatch([...scanned.files,hd,process.platform==='win32'?hd.toUpperCase():alias],[])
   assert.deepEqual(warnings,[])
   assert.equal(items.length,4)
   assert.ok(items.every(a=>!a.wave&&!a.thumb&&a.sha256))
@@ -73,6 +95,10 @@ async function run(root){
   await store.save(p,items,file)
   const saved=await D.read(file)
   assert.equal(saved.doc.media.find(a=>a.id===v.id).timeBase,v.timeBase)
+  const {library,...beforeOrganizing}=p
+  await store.save(beforeOrganizing,items)
+  assert.ok(!(await store.open(file)).project.library)
+  await store.save(p,items)
   assert.ok(!saved.text.includes('MediaCache')&&!saved.text.includes('noway://'))
   assert.deepEqual((await store.open(file)).project,p)
   console.log('PASS nested media scan, mixed quick import, SHA duplicates, project folders, collections, favorites, recent, metadata, search, sort and reopen')
@@ -114,7 +140,7 @@ async function run(root){
   assert.ok(events.at(-1).wave.every(n=>n>0))
   console.log('PASS bounded background jobs, shared cache, cache verification and repair, proxy cancellation and waveform across 1,801 seconds')
   const spec=R.graph(p,items,{},'mp4')
-  assert.ok(spec.args.includes(hd)&&!spec.args.includes(proxy))
+  assert.ok(spec.args.includes(await f.realpath(hd))&&!spec.args.includes(proxy))
   const exportPath=path.join(root,'Original export.mp4')
   await D.verify([v])
   const full=await R.render(p,items,{},'mp4',exportPath,null,()=>{})

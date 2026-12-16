@@ -63,7 +63,7 @@ function handle(name,fn){
   })
 }
 function present(a){
-  const {file,...publicData}=a
+  const {file,canonical,...publicData}=a
   return {...publicData,folder:path.basename(path.dirname(file)),formats:tools.formats(a),url:'noway://media/'+a.id}
 }
 const local=D.local

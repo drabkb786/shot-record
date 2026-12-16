@@ -77,6 +77,7 @@ function renderBin(){
   }else if(tab==='Audio'){
     const view=catalogView()
     bin.innerHTML=option('import','Import audio','Music, narration or video with audio','plus')+option('voice','Voiceover','Record from the playhead and stop to add a track','mic')+
+      (assets.filter(a=>a.audio).length>60?btn('allAudio','Browse all sources with sound','','secondary wide'):'')+
       '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
     bin.innerHTML=option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
@@ -515,7 +516,7 @@ async function action(key,b){
     case 'record':return job(async()=>appendAssets(await bridge.record(),true))
     case 'classic':return job(()=>bridge.classic())
     case 'import':return job(async()=>appendAssets(await runMedia('Import media',()=>bridge.importFiles())))
-    case 'source':case 'library':case 'favorite':case 'fileAsset':case 'fileAll':case 'renameGroup':case 'deleteGroup':
+    case 'allAudio':case 'source':case 'library':case 'favorite':case 'fileAsset':case 'fileAll':case 'renameGroup':case 'deleteGroup':
     case 'resetFilter':case 'duplicates':case 'prevPage':case 'nextPage':case 'toggleProxy':case 'showSource':
     case 'makeProxy':case 'stopProxy':case 'retryJob':case 'batchProxy':case 'cancelProxies':case 'clearCache':
     case 'folder':case 'relink':case 'sequences':case 'sequence':case 'convert':return job(()=>libraryAction(key,a))

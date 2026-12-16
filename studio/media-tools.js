@@ -39,15 +39,35 @@ async function scan(folder,signal,limit=S.maxMedia){
 }
 async function importBatch(paths,known,signal,report=()=>{}){
   const items=[],warnings=[],cache=new Map()
-  const unique=[...new Set(paths.map(D.local))]
-  const byPath=new Map(known.filter(a=>!a.offline).map(a=>[a.file,a]))
+  const input=[...new Set(paths.map(D.local))]
+  const canonical=[]
+  let cursor=0
+  async function resolvePaths(){
+    while(cursor<input.length){
+      signal?.throwIfAborted()
+      const i=cursor++,file=input[i]
+      try{
+        D.extension(file)
+        canonical[i]=D.local(await f.realpath(file))
+      }catch(e){warnings.push(path.basename(file)+' · '+e.message.slice(-160))}
+    }
+  }
+  await Promise.all([resolvePaths(),resolvePaths(),resolvePaths()])
+  const key=file=>process.platform==='win32'?file.toLowerCase():file
+  const seen=new Set()
+  const unique=canonical.filter(file=>{
+    if(!file||seen.has(key(file)))return false
+    seen.add(key(file))
+    return true
+  })
+  const byPath=new Map(known.filter(a=>!a.offline).map(a=>[key(a.canonical||a.file),a]))
   let i=0,done=0
   async function worker(){
     while(i<unique.length){
       signal?.throwIfAborted()
       const pos=i++,file=unique[pos]
       try{
-        const existing=byPath.get(file)
+        const existing=byPath.get(key(file))
         if(existing){
           await D.verify([existing],signal)
           items[pos]=existing

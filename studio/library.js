@@ -91,7 +91,7 @@ function refreshResults(){
 }
 function libraryPane(){
   const lib=project.library||emptyGroups()
-  const views=[['all','All media'],['favorites','Favorites'],['recent','Recent imports'],['duplicates','Duplicates'],['offline','Offline'],['proxies','Proxy ready'],['video','Video'],['image','Images'],['audio','Audio']]
+  const views=[['all','All media'],['favorites','Favorites'],['recent','Recent imports'],['duplicates','Duplicates'],['offline','Offline'],['proxies','Proxy ready'],['video','Video'],['image','Images'],['audio','Audio'],['allAudio','All with sound']]
   for(const k of ['folders','collections'])lib[k].forEach((g,i)=>views.push([k+'-'+i,(k==='folders'?'Folder · ':'Collection · ')+g.name]))
   if(!views.some(([v])=>v===catalog.view))catalog.view='all'
   const sorts=[['added','Added'],['name','Name'],['size','Size'],['duration','Length']]
@@ -230,6 +230,8 @@ async function runMedia(message,fn){
 }
 async function libraryAction(key,a){
   switch(key){
+    case 'allAudio':
+      resetCatalog();catalog.view='allAudio';tab='Media';renderBin();bin.scrollTop=0;return
     case 'source':return sourceDialog(a)
     case 'library':return toolsDialog()
     case 'favorite':return change(()=>{

@@ -120,7 +120,7 @@ function encode({base,id,kind='project'},project,assets){
   })
   const {checksum,...other}=base||{}
   const body={...other,format:2,id,kind,revision:randomUUID(),parent:base?.format===2&&base.id===id?base.revision:null,
-    savedAt:Date.now(),project:{...previous,...p,version:2,clips:mergeRows(previous?.clips,p.clips),layers:mergeRows(previous?.layers,p.layers)},
+    savedAt:Date.now(),project:{...previous,...p,library:p.library,version:2,clips:mergeRows(previous?.clips,p.clips),layers:mergeRows(previous?.layers,p.layers)},
     media:mergeRows(base?.media,rows)}
   const text=JSON.stringify({...body,checksum:digest(JSON.stringify(body))})
   return {text,doc:decode(text),stamp:digest(text)}
@@ -133,7 +133,7 @@ async function inspect(file,row={},cache=new Map(),options={}){
   const key=identity.sha256+'.'+ext
   if(!cache.has(key))cache.set(key,media.inspect(file,options))
   const info=await cache.get(key)
-  const asset={...info,...identity,id:row.id||randomUUID(),file,name:row.name||path.basename(file)}
+  const asset={...info,...identity,canonical:local(await f.realpath(file)),id:row.id||randomUUID(),file,name:row.name||path.basename(file)}
   if(row.clicks)asset.clicks=row.clicks
   else if(asset.type==='video'&&ext==='mp4'){
     try{

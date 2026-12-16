@@ -96,7 +96,7 @@ const Studio = (() => {
     }
     const duplicate=a=>hashes.get(a.sha256)>1
     const filters=new Map([['favorites',a=>favorites.has(a.id)],['duplicates',duplicate],['offline',a=>a.offline],
-      ['video',a=>a.type==='video'],['image',a=>a.type==='image'],['audio',a=>a.type==='audio'],['proxies',a=>a.proxy]])
+      ['video',a=>a.type==='video'],['image',a=>a.type==='image'],['audio',a=>a.type==='audio'],['allAudio',a=>a.audio],['proxies',a=>a.proxy]])
     const [kind,index]=view.split('-')
     if(kind==='folders'||kind==='collections'){
       const ids=new Set(lib[kind][index]?.ids)

@@ -30,7 +30,6 @@ class Background{
     this.jobs=new Map()
     this.running=new Set()
     this.waiting=[]
-    this.epoch=0
     this.ready=this.init()
     this.ready.catch(()=>{})
   }
@@ -83,7 +82,7 @@ class Background{
       this.signal(old,old.status,old.detail,[a.id])
       return
     }
-    const job={key,asset:a,kind,ids:new Set([a.id]),controller:new AbortController(),epoch:this.epoch}
+    const job={key,asset:a,kind,ids:new Set([a.id]),controller:new AbortController()}
     this.jobs.set(key,job)
     this.waiting.push(job)
     this.signal(job,'queued')
@@ -109,7 +108,6 @@ class Background{
     this.waiting=this.waiting.filter(j=>j.ids.size)
   }
   reset(){
-    this.epoch++
     for(const job of this.jobs.values())job.controller.abort()
     this.jobs.clear()
     this.waiting=[]
