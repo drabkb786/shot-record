@@ -316,6 +316,25 @@ async function create(){
     const data=await projects.resolve(key,remove)
     if(data)return activate(data)
   }))
+  handle('look',async(action,grade)=>{
+    if(action==='open'){
+      const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Noway looks and 3D LUTs',extensions:['nlook','cube']}]})
+      if(r.canceled)return
+      const file=local(r.filePaths[0]),ext=path.extname(file).toLowerCase()
+      if(ext==='.cube')return {lut:S.grade.cube(await read(file,20*1024*1024),path.basename(file))}
+      if(ext!=='.nlook')throw Error('Choose a .cube or .nlook file.')
+      const doc=JSON.parse(await read(file,256*1024))
+      if(doc?.format!=='NowayLook/1')throw Error('Unsupported look file.')
+      return {grade:S.grade.clean(doc.grade)}
+    }
+    if(!['save','cube'].includes(action))throw Error('Unsupported look action.')
+    const data=S.grade.clean(grade)
+    const file=await choose('Studio look',action==='cube'?'cube':'nlook')
+    if(!file)return
+    const body=action==='cube'?S.grade.exportCube(data):JSON.stringify({format:'NowayLook/1',grade:data})
+    await f.writeFile(file,body,{flag:'wx'})
+    return true
+  })
   handle('subtitle',async(action,body)=>{
     if(action==='open'){
       const r=await dialog.showOpenDialog(win,{filters:[{name:'Subtitles',extensions:['srt']}]})

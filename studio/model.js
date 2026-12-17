@@ -1,5 +1,6 @@
 'use strict'
 const Studio = (() => {
+  const grade=typeof module!=='undefined'?require('./grade'):Grade
   const motion=typeof module!=='undefined'?require('./motion'):Motion
   const clamp = (n,a,b) => Math.min(b,Math.max(a,n))
   const val = (n,def,a,b) => Number.isFinite(n) ? clamp(n,a,b) : def
@@ -48,7 +49,7 @@ const Studio = (() => {
     const held=Number.isFinite(c.freeze)&&a.type==='video'
     const max=held||a.type==='image'?3600:a.duration
     const begin=val(c.in,0,0,Math.max(0,max-.04))
-    return {id:c.id||id(),...(c.motion?{motion:motion.clean(c.motion)}:{}),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
+    return {id:c.id||id(),...(c.grade?{grade:grade.clean(c.grade)}:{}),...(c.motion?{motion:motion.clean(c.motion)}:{}),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
       transition:pick(c.transition,transitions),blend:val(c.blend,.5,.15,3),audioFx:pick(c.audioFx,audioFx),
       ...(held?{freeze:clamp(c.freeze,0,Math.max(0,a.duration-.04))}:{}),
       ...(c.reverse&&!held&&a.type==='video'?{reverse:true}:{}),
@@ -60,8 +61,9 @@ const Studio = (() => {
   }
   function layer(type,start,opts={}) {
     if (!['title','caption','music','pip','blur','cover','zoom','adjust'].includes(type)) throw Error('Unsupported layer')
+    if(opts.grade&&(!grade.supported({type})||type==='adjust'&&grade.spatial(opts.grade)))throw Error('Apply grain and vignette directly to a video or image.')
     if(opts.motion&&!motion.supported({type}))throw Error('Animation is unavailable on this layer.')
-    return {id:opts.id||id(),...(opts.motion?{motion:motion.clean(opts.motion)}:{}),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
+    return {id:opts.id||id(),...(opts.grade?{grade:grade.clean(opts.grade)}:{}),...(opts.motion?{motion:motion.clean(opts.motion)}:{}),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
       ...(type==='adjust'?{light:val(opts.light,1,.25,2),contrast:val(opts.contrast,1,.25,2),sat:val(opts.sat,1,0,2)}:{}),
       ...(type==='pip'&&opts.off?{off:true}:{}),
       ...(typeof opts.track==='string'&&(type==='music'?/^A[1-9]$/.test(opts.track):type==='pip'&&/^V[2-9]$/.test(opts.track))?{track:opts.track}:{}),
@@ -196,6 +198,7 @@ const Studio = (() => {
     if(raw.edit||p.clips.some(c=>c.reverse||c.freeze!=null||c.stabilize||!speed.includes(c.speed))||
       p.layers.some(l=>l.track||l.off||l.type==='adjust'))p.edit=timeline.clean(raw.edit||{tracks:{},groups:[]},p)
     if([...p.clips,...p.layers].reduce((n,c)=>n+(c.motion?.keys.length||0),0)>12000)throw Error('Limit the project to 12,000 keyframes.')
+    if([...p.clips,...p.layers].reduce((n,c)=>n+(c.grade?.lut?.data.length||0),0)>20*1024*1024)throw Error('Embedded LUTs exceed 20 MiB. Use an adjustment layer for a shared look.')
     if(duration(p)>86400)throw Error('A timeline can be up to 24 hours.')
     return p
   }
@@ -238,6 +241,6 @@ const Studio = (() => {
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
   const timeline=(typeof module!=='undefined'?require('./timeline'):createTimeline)({motion,id,clamp,duration,at,sequence,layer,span,split})
-  return {motion,timeline,takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {grade,motion,timeline,takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio

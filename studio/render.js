@@ -12,10 +12,10 @@ const mediaTypes=['mp4','mov','m4v','mkv','webm','avi','mp3','wav','aac','m4a','
 const imageTypes=['png','jpg','jpeg','webp','bmp']
 const base=process.env.NODE_ENV==='test'&&!process.versions.electron?'':path.join(process.resourcesPath||__dirname,'media')
 function exe(name){return base?path.join(base,name+'.exe'):name}
-function run(tool,args,{signal,limit=8000000,onProgress,onChunk,timeout=0}={}){
+function run(tool,args,{signal,limit=8000000,onProgress,onChunk,timeout=0,cwd}={}){
   return new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(Error('Cancelled'))
-    const proc=spawn(exe(tool),args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
+    const proc=spawn(exe(tool),args,{cwd,windowsHide:true,stdio:['ignore','pipe','pipe']})
     const stop=()=>proc.kill()
     signal?.addEventListener('abort',stop,{once:true})
     let stderr='',size=0,stdout=[],timer,issue
@@ -133,7 +133,12 @@ function graph(project,assets,pictures,mode,work='.'){
   const [w,h]=S.dimensions(p,proxy?360:gif?Math.min(480,p.size):p.size)
   const fps=proxy?24:gif?15:p.fps
   const args=[...common,'-filter_complex_threads','3']
-  const nodes=[],jobs=[]
+  const nodes=[],jobs=[],grades=[]
+  function lut(grade,enable=''){
+    const file='color-'+grades.length+'.cube'
+    grades.push({file,grade})
+    return ',format=gbrp,lut3d=file='+file+':interp=trilinear'+enable+',format=yuv420p'
+  }
   let count=0,inputNo=0
   const add=(filter)=>{const label='n'+(++count);nodes.push(filter+'['+label+']');return '['+label+']'}
   const source=(file,still,from,len)=>{
@@ -163,7 +168,7 @@ function graph(project,assets,pictures,mode,work='.'){
     const idx=inputNo++
     const pattern=path.join(work,row.id+'-%08d.png')
     const still=row.type==='cover'||['title','caption'].includes(row.type)||row.type==='pip'&&asset(row.asset).type==='image'
-    const single=still&&row.motion.keys.length===1
+    const single=(still||!row.type&&(asset(row.asset).type==='image'||row.freeze!=null))&&(!row.motion||row.motion.keys.length===1)&&!row.grade?.grain
     if(single){jobs.at(-1).count=1;decode[decode.indexOf('-frames:v')+1]='1'}
     if(single)args.push(...input,'-loop','1','-framerate',String(fps),'-t',dec(len+.1),'-i',pattern.replace('%08d','00000000'))
     else args.push(...input,'-framerate',String(fps),'-f','image2','-start_number','0','-i',pattern)
@@ -204,11 +209,12 @@ function graph(project,assets,pictures,mode,work='.'){
       vf+=`,colorbalance=rm=${r}:bm=${-r},format=yuv420p`
     }
     vf+=`,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x${p.matte.slice(1)},tpad=stop_mode=clone:stop_duration=${dec(len)},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
-    if(c.motion&&!primary.hidden){
+    if((c.motion||S.grade.spatial(c.grade))&&!primary.hidden){
       const filter=vf.slice(vf.indexOf(']')+1)
       const stream=animated(c,len,args.slice(startArgs),w,h,filter)
       vf=stream+`format=yuv420p,setsar=1,fps=${fps},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
     }
+    if(c.grade&&!c.motion&&!S.grade.spatial(c.grade)&&!primary.hidden)vf+=lut(c.grade)
     if(primary.hidden)vf+=`,drawbox=color=0x${p.matte.slice(1)}:t=fill`
     pairs.push(add(vf+fade('',len,len,c.fade)))
     if(!gif)pairs.push(audio(a.audio&&!held&&!primary.muted&&c.volume?idx:null,len,c.volume,c.speed,c.fade,c.audioFx,c.reverse))
@@ -241,6 +247,7 @@ function graph(project,assets,pictures,mode,work='.'){
     const on=`enable='gte(t,${at})*lt(t,${until})'`
     const width=even(w*l.w),height=even(h*l.h)
     const x=Math.round(S.clamp(w*l.x-width/2,0,w-width)),y=Math.round(S.clamp(h*l.y-height/2,0,h-height))
+    if(l.type==='pip'&&l.grade&&!l.motion)l.motion=S.motion.create()
     if(l.motion&&l.opacity){
       const first=Math.ceil(l.start*fps-.000001),phase=first/fps-l.start
       let settings=[],sw=1,sh=1
@@ -278,7 +285,7 @@ function graph(project,assets,pictures,mode,work='.'){
         tracks.push(add(`${sound}adelay=${Math.round(l.start*1000)}:all=1`))
       }
     }else if(l.type==='adjust'){
-      video=add(`${video}eq=brightness=${dec(l.light-1)}:contrast=${l.contrast}:saturation=${l.sat}:${on}`)
+      video=add(`${video}eq=brightness=${dec(l.light-1)}:contrast=${l.contrast}:saturation=${l.sat}:${on}`+(l.grade?lut(l.grade,':'+on):''))
     }else if(l.type==='cover'){
       video=add(`${video}drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=0x${l.color.slice(1)}@${l.opacity}:t=fill:${on}`)
     } else if(l.type==='blur'||l.type==='zoom'){
@@ -321,7 +328,7 @@ function graph(project,assets,pictures,mode,work='.'){
   }
   if(args.join(' ').length>28000)throw Error('Too many long file paths for a Windows command. Export a shorter sequence first.')
   const encoding=gif?['-loop','0']:['-map','[mix]','-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
-  return {args,jobs,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
+  return {args,jobs,grades,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
 }
 async function render(p,assets,pictures,mode,dest,signal,progress){
   const work=await f.mkdtemp(path.join(require('node:os').tmpdir(),'noway-edit-'))
@@ -337,6 +344,10 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
       await f.writeFile(files[l.id],png)
     }
     const spec=graph(p,assets,files,mode,work)
+    for(const {file,grade} of spec.grades){
+      if(signal?.aborted)throw Error('Export cancelled.')
+      await f.writeFile(path.join(work,file),S.grade.exportCube(grade),{flag:'wx'})
+    }
     const pre=spec.jobs.length?55:0
     if(pre){
       const {jobs,w,h,fps}=spec
@@ -345,7 +356,7 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
     const script=path.join(work,'render.txt')
     await f.writeFile(script,spec.filters)
     await run('ffmpeg',[...spec.args,'-/filter_complex',script,'-map','[final]',...spec.encoding,'-t',dec(spec.total),'-progress','pipe:1',tmp],
-      {signal,onProgress:seconds=>progress(Math.min(98,pre+Math.round((98-pre)*seconds/spec.total)))})
+      {signal,cwd:work,onProgress:seconds=>progress(Math.min(98,pre+Math.round((98-pre)*seconds/spec.total)))})
     const check=await probe(tmp,signal)
     if(check.width!==spec.w||check.height!==spec.h||Math.abs(check.duration-spec.total)>.25+Math.min(1,p.clips.length/spec.fps)||
        (mode!=='gif'&&(!check.audio||check.codec!=='h264'||check.audioCodec!=='aac')))throw Error('The rendered streams did not match the requested output.')

@@ -81,7 +81,7 @@ function renderBin(){
       (assets.filter(a=>a.audio).length>60?btn('allAudio','Browse all sources with sound','','secondary wide'):'')+
       '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
-    bin.innerHTML=option('motion','Motion & keying','Keyframes, masks, tracking and green screen.','fx')+option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
+    bin.innerHTML=option('grade','Color grading','Match shots, shape curves and inspect scopes.','sliders')+option('motion','Motion & keying','Keyframes, masks, tracking and green screen.','fx')+option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
       option('autoZoom','Zoom on clicks','Use click positions from a tracked take.','fx')+
       option('blur','Blur area','Soften a rectangular area.','frame')+
       option('cover','Solid cover','Hide an area under a color block.','pip')+
@@ -137,6 +137,8 @@ function inspector(){
   Cut.inspector(row)
   if(Motion.supported(row)&&Cut.picks().length===1)props.insertAdjacentHTML('afterbegin',
     btn('motion','Motion & keying'+(row.motion?' · '+row.motion.keys.length+' ◆':''),'fx','motionBtn'))
+  if(Grade.supported(row)&&Cut.picks().length===1)props.insertAdjacentHTML('afterbegin',
+    btn('grade','Color grading'+(row.grade?' · Applied':''),'sliders','motionBtn gradeBtn'))
   props.scrollTop=prior
 }
 let beforeInput
@@ -585,6 +587,7 @@ async function action(key,b){
     })
     case 'undo':return historyStep(true)
     case 'redo':return historyStep(false)
+    case 'grade':return GradePanel.open()
     case 'motion':return MotionPanel.open()
     case 'editTools':case 'track':case 'addVideo':case 'addAudio':case 'snap':case 'ripple':case 'markIn':case 'markOut':
     case 'clearRange':case 'extract':case 'group':case 'compound':case 'ungroup':case 'enter':case 'leave':
@@ -636,7 +639,8 @@ document.addEventListener('keydown',e=>{
   if(key){e.preventDefault();action(key).catch(e=>notice(e.message))}
 })
 modal.oncancel=e=>{
-  if(motionSession){e.preventDefault();motionSession.cancel()}
+  if(gradeSession){e.preventDefault();gradeSession.cancel()}
+  else if(motionSession){e.preventDefault();motionSession.cancel()}
   else if(rendering||mediaBusy)e.preventDefault()
   else dismiss()
 }

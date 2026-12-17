@@ -1,0 +1,61 @@
+.gradeBtn{background:linear-gradient(110deg,#283d47,#282e47);color:#b4f0e6}
+.gradeBtn:hover{background:#32515b}
+dialog:has(#gradePanel){width:min(1240px,97vw);height:min(824px,95vh);padding:0;max-height:96vh;overflow:hidden;background:#191a22}
+dialog:has(#gradePanel) #dialogBody{height:100%}
+#gradePanel{display:grid;height:100%;grid-template-rows:55px minmax(0,1fr) 36px}
+#gradePanel .chip{font-size:12px;padding:7px 11px;font-weight:550}
+#gradePanel .chip:hover{background:#393b49}
+#gradePanel .chip.on{background:#393257;border-color:#7969ac;color:#e3dcff}
+#gradePanel canvas{display:block;touch-action:none}
+.gBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(370px,36%);min-height:0}
+.gMonitor{display:grid;grid-template-rows:34px minmax(0,1fr) 30px minmax(108px,24%) 20px;min-height:0;gap:9px;padding:12px 18px;background:#12131a}
+.gLine{display:flex;align-items:center;gap:6px}
+.gFill>*{flex:1}
+#gStage{display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #30323c;border-radius:8px;background:#0a0b0f;position:relative}
+#gFrame{max-width:100%;max-height:100%;cursor:crosshair}
+#gReadout{position:absolute;top:10px;left:10px;padding:5px 9px;background:#10131acf;color:#e9e9f3;font-size:11px;border-radius:5px;pointer-events:none}
+.gTransport time{min-width:57px;font-variant-numeric:tabular-nums;color:#c1c3d5;font-size:12px;text-align:right}
+.gTransport input{flex:1}
+#gScopes{display:grid;grid-template-columns:1fr 1fr .72fr;gap:9px}
+#gScopes>div{display:grid;grid-template-rows:21px minmax(0,1fr);background:#191b24;padding:9px 11px;border:1px solid #282b36;border-radius:9px;min-width:0}
+#gScopes strong,.gSection h3{color:#dfe1ec;font-size:12px;font-weight:600}
+#gScopes canvas{height:100%;width:100%}
+#gScopes #gVector{object-fit:contain}
+#gStats{font-variant-numeric:tabular-nums;color:#aeb2c5;font-size:11px;gap:14px}
+#gStats b{color:#e1e2ec}
+.gTools{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;border-left:1px solid #333541}
+#gTabs{padding:14px 13px 11px}
+#gradePanel #gTabs button{flex:1;padding:8px 4px}
+#gControls{padding:0 18px 12px}
+.gSection{margin:0 0 7px;border-top:1px solid #30333d;padding:10px 0 3px}
+.gSection h3{margin:0 0 9px;font-size:13px}
+.gSection>.gLine{margin:6px 0 9px}
+.gField{display:grid;align-items:center;grid-template-columns:96px minmax(0,1fr) 60px;gap:10px;min-height:34px;color:#c4c7d6;font-size:12px}
+#gradePanel .gField input[type=number]{padding:5px 4px 5px 7px;font-variant-numeric:tabular-nums}
+#gFooter{padding:7px 18px;border-top:1px solid #343644;background:#1d1e28}
+#gHint{display:flex;align-items:center;border-top:1px solid #30323f;padding:0 18px;color:#b6bace;font-size:11.5px}
+.gWheelGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.gWheel{border-radius:10px;background:#21232e;padding:10px;min-width:0}
+.gWheel .gLine{font-size:12px;padding:0 2px}
+#gradePanel .gWheel button{padding:4px 8px;font-size:11px}
+.gWheel canvas{width:min(100%,20vh);margin:6px auto;cursor:crosshair}
+.gWheel .gField{grid-template-columns:10px 1fr 52px;gap:5px}
+#gCurve{width:100%;background:#12131a;cursor:crosshair;margin:14px auto;border-radius:4px}
+.gBands,.gPresets{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}
+.gBands i{display:inline-block;width:10px;height:10px;border-radius:50%}
+.gPresets{grid-template-columns:1fr 1fr}
+#gradePanel .gPresets button{padding:12px 6px}
+#gLut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--mint)}
+@media(max-width:1080px),(max-height:705px){
+  #gradePanel{grid-template-rows:46px minmax(0,1fr) 37px}
+  .gMonitor{padding:8px 10px;gap:5px}
+  #gradePanel .chip{padding:6px 7px;font-size:11px}
+  #gTabs{padding:9px 11px}
+  #gControls{padding:0 12px 10px}
+  #gStats,.gLine{gap:5px}
+  #gStats{font-size:10px}
+  #gHint{font-size:11px}
+  .gField{min-height:31px}
+  .gBody{grid-template-columns:minmax(0,1fr) 345px}
+  .gWheel{padding:7px}
+}

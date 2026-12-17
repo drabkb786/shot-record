@@ -49,6 +49,7 @@ async function save(as=false){
 }
 function loadProject(data){
   if(!data)return
+  GradePanel.clear()
   beforeName=null;beforeInput=null
   resetPlayers(true);failed.clear();assets=data.items;project=data.project;undos=[];redos=[]
   resetCatalog();prepareMedia(assets)

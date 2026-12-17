@@ -106,7 +106,14 @@ function fitScreen(){
   canvas.style.width=canvas.width*k+'px'
   canvas.style.height=canvas.height*k+'px'
 }
-let motionSession=null
+let motionSession=null,gradeSession=null
+function gradeFrame(c,g,w,h,t){
+  const frame=g.getImageData(0,0,w,h)
+  if(gradeSession?.id===c.id)gradeSession.receive(frame,t)
+  if(!c.grade)return
+  Grade.apply(frame.data,w,h,c.grade,t)
+  g.putImageData(frame,0,0)
+}
 const canvasBuffer=(w,h)=>{
   const el=document.createElement('canvas')
   el.width=w;el.height=h
@@ -126,6 +133,11 @@ function drawMotion(c,t,w,h){
   try{
     if(motionLayer.width!==w||motionLayer.height!==h){motionLayer.width=w;motionLayer.height=h}
     const pixels=src.getContext('2d').getImageData(0,0,sw,sh).data
+    if(gradeSession?.id===c.id){
+      const raw=src.getContext('2d').getImageData(0,0,sw,sh)
+      if(c.motion.chroma.on)raw.data.set(Motion.keyPixels(raw.data,sw,sh,c.motion.chroma))
+      gradeSession.receive(raw,t)
+    }
     const out=Motion.raster(pixels,sw,sh,c,t,w,h,project.fps,editing&&motionSession.view==='Matte')
     if(!c.type)Motion.flatten(out,project.matte)
     motionLayer.getContext('2d').putImageData(new ImageData(out,w,h),0,0)
@@ -173,8 +185,9 @@ function drawClip(part,w,h,inUse,mix){
       ctx.restore()
     }
     if(el){
-      const target=c.motion?sourceContext(w,h):ctx
-      if(c.motion){target.fillStyle=project.matte;target.fillRect(0,0,w,h)}
+      const buffered=c.motion||c.grade||gradeSession?.id===c.id
+      const target=buffered?sourceContext(w,h):ctx
+      if(buffered){target.fillStyle=project.matte;target.fillRect(0,0,w,h)}
       const sw=el.videoWidth||el.naturalWidth,sh=el.videoHeight||el.naturalHeight
       const rotated=c.rotate%180!==0
       const W=rotated?sh:sw,H=rotated?sw:sh
@@ -190,6 +203,10 @@ function drawClip(part,w,h,inUse,mix){
       target.drawImage(el,-sw*k*c.zoom/2,-sh*k*c.zoom/2,sw*k*c.zoom,sh*k*c.zoom)
       target.restore()
       if(c.motion)drawMotion(c,t,w,h)
+      else if(buffered){
+        gradeFrame(c,target,w,h,t)
+        ctx.drawImage(motionSource,0,0)
+      }
       if(opacity<1){ctx.fillStyle='rgba(0,0,0,'+(1-opacity)+')';ctx.fillRect(0,0,w,h)}
     }
 
@@ -223,6 +240,10 @@ function draw(){
       const l=motionRow(original)
       const offset=time-l.start
       if(offset<0||offset>=l.len)continue
+      if(l.type==='pip'&&!l.motion&&(l.grade||gradeSession?.id===l.id)){
+        animateLayer({...l,motion:Motion.create()},offset,w,h,inUse)
+        continue
+      }
       if(l.motion){animateLayer(l,offset,w,h,inUse);continue}
       const bw=w*l.w,bh=h*l.h,x=S.clamp(w*l.x-bw/2,0,w-bw),y=S.clamp(h*l.y-bh/2,0,h-bh)
       ctx.save()
@@ -231,6 +252,7 @@ function draw(){
       if(l.type==='adjust'){
         ctx.filter=`brightness(${l.light}) contrast(${l.contrast}) saturate(${l.sat})`
         ctx.drawImage(canvas,0,0)
+        if(l.grade||gradeSession?.id===l.id)gradeFrame(l,ctx,w,h,offset)
       }
       if(l.type==='blur'){
         ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip();ctx.filter='blur(9px)';ctx.drawImage(canvas,0,0)

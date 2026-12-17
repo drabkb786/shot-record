@@ -176,6 +176,7 @@ const Cut=(()=>{
           if(c.type!==clipboard.type)throw Error('Select items of the same type.')
           if(!c.type)delete c.stabilize
           delete c.motion
+          delete c.grade
           Object.assign(c,clipboard.values)
         }
         return

@@ -62,7 +62,7 @@ async function prepare({jobs,exe,w,h,fps,work,matte},signal){
   for(const {row,sw,sh,count,args,phase} of jobs){
     const save=async(data,i)=>{
       if(signal.aborted)throw Error('Cancelled')
-      const image=M.raster(data,sw,sh,row,i/fps+phase,w,h,fps)
+      const image=row.motion?M.raster(data,sw,sh,row,i/fps+phase,w,h,fps):require('./grade').apply(data,w,h,row.grade,i/fps+phase)
       if(!row.type)M.flatten(image,matte)
       const file=path.join(work,row.id+'-'+String(i).padStart(8,'0')+'.png')
       const bytes=png(image,w,h)
