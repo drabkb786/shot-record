@@ -334,6 +334,10 @@ async function create(){
       return present(await importOne(file))
     }finally{await f.rm(raw,{force:true})}
   })
+  handle('matchSound',(reference,other)=>mediaTask(async signal=>{
+    const [a,b]=entries([reference,other])
+    return media.matchSound(a,b,signal)
+  }))
   handle('export',exportVideo)
   handle('cancel',()=>task?.abort())
   handle('reveal',()=>{if(exported)shell.showItemInFolder(exported)})

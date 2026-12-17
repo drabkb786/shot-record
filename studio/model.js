@@ -200,6 +200,7 @@ const Studio = (() => {
     const part=at(p,t)
     if(!part||t-part.start<.1||part.end-t<.1)throw Error('Move the playhead inside a clip to split it.')
     const c=part.c,pos=c.reverse?c.out-(t-part.start)*c.speed:c.in+(t-part.start)*c.speed
+    if(Math.min(pos-c.in,c.out-pos)<.04-1e-7)throw Error('Leave at least 40 ms of source on both sides of the split.')
     const next=sequence(p)[part.i+1]
     if(t-part.start<2*part.blend||part.end-t<2*(next?.blend||0))throw Error('Split farther away from the transition or shorten it first.')
     const right={...c,id:id(),in:pos,transition:'Cut'}

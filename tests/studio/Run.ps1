@@ -39,7 +39,14 @@ try {
         if (!$button -or !$button.Current.IsEnabled) { continue }
         $invoke = $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
         $invoke.Invoke()
-        Start-Sleep -Seconds 9
+        $ready = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Milliseconds 300
+            $rec.Refresh()
+            if ($ready.Elapsed.TotalSeconds -gt 35 -or $rec.HasExited) { throw "Recorder did not start. Last state $($rec.MainWindowTitle)" }
+        } until ($rootUi.Current.Name -like 'RECORDING*')
+        Write-Host "Recorder active after $($ready.ElapsedMilliseconds) ms"
+        Start-Sleep -Seconds 5
         $invoke.Invoke()
         $tapped = $true
     }

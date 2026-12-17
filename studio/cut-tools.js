@@ -57,7 +57,8 @@ const Cut=(()=>{
     }else if(['music','pip'].includes(row.type)){
       const options=T.lanes(project).filter(k=>k.startsWith(row.type==='music'?'A':'V')&&k!=='V1')
       props.insertAdjacentHTML('afterbegin',group('Track',`<label class="prop"><span>Move to</span><select data-field="track">${options.map(k=>`<option ${k===T.lane(row)?'selected':''}>${k}</option>`).join('')}</select></label>`+
-        '<div class="cutGrid">'+action('editTools','Sync point')+(row.type==='pip'?action('angle',row.off?'Show angle':'Cut away'):action('join','Join'))+'</div>'))
+        '<div class="cutGrid">'+action('editTools','Sync point')+(row.type==='pip'?action('angle',row.off?'Show angle':'Cut away')+
+          action('fullAngle','Full frame')+action('inset','Inset'):action('join','Join'))+'</div>'))
     }else if(!row.type){
       const active=[row.reverse?'Reverse':'',row.stabilize?'Stabilize':'',row.freeze!=null?'Hold':''].filter(Boolean)
       props.insertAdjacentHTML('afterbegin','<div class="cutGrid quick">'+action('editTools','Edit tools')+action('join','Join next')+'</div>'+
@@ -75,12 +76,14 @@ const Cut=(()=>{
     return fmt(project.edit?.from)+' → '+fmt(project.edit?.to)+(r?'  ·  '+S.clock(r.len):'')
   }
   function tools(){
-    const row=current(),src=asset(row?.asset),video=src?.type==='video'&&!row.type&&row.freeze==null
+    const row=current(),src=asset(row?.asset),video=picks().length===1&&src?.type==='video'&&!row.type&&row.freeze==null
     const ids=picks(),g=closed(selected)
     const button=(key,name,ok,on=false)=>`<button data-do="${key}" class="chip ${on?'on':''}" ${ok?'':'disabled'}>${name}</button>`
     const field=(key,name,value,min,max,step=.01)=>`<label>${name}<input type="number" id="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
     const grid=s=>'<div class="cutGrid">'+s+'</div>'
-    const audio=row?.type==='music',camera=row?.type==='pip',canSync=audio||camera
+    const audio=row?.type==='music',camera=row?.type==='pip',canSync=ids.length===1&&(audio||camera)
+    const ref=S.at(project,time)?.c
+    const matching=ids.length===1&&canSync&&src.audio&&asset(ref?.asset)?.audio&&ref.speed===1&&!ref.reverse&&ref.freeze==null
     const sync=canSync?S.clamp(time-row.start+row.offset,0,src.duration):0
     popup(`<div id="cutTools"><div class="row"><h2>Edit tools</h2><div class="spacer"></div><time>${S.clock(time)} · ${ids.length} selected</time>${btn('dismiss','Done','','primary')}</div><div class="toolColumns"><section>`+
       group('Marked range',`<p class="rangeText">${rangeLabel()}</p>`+grid(button('markIn','Set in  [',true)+button('markOut','Set out  ]',true)+
@@ -98,8 +101,21 @@ const Cut=(()=>{
       group('Speed ramp',`<div class="cutGrid three">${field('rateA','From ×',1,.25,4,.05)+field('rateB','To ×',.5,.25,4,.05)+field('steps','Steps',6,2,24,1)}</div>`+
         button('ramp','Create editable steps',video)+'<p>Applies to the whole V1 clip and resets its fades.</p>')+
       group('Sync to playhead',grid(field('syncAt','Source (s)',+sync.toFixed(3),0,src?.duration||0,.001)+button('syncPoint','Align source',canSync))+
-        '<p>Select a camera or audio layer. Align its source cue to the playhead using all available media.</p>')+
+        button('matchSound','Auto-sync to V1 audio',matching)+
+        '<p>Use a source cue or match sound with V1. Alignment resets the selected layer to its available media.</p>')+
       '</section></div></div>')
+  }
+  async function matchSound(){
+    const x=S.at(project,time),l=current(),source=asset(l?.asset)
+    if(picks().length!==1||!x||!source||!['music','pip'].includes(l.type)||x.c.speed!==1||x.c.reverse||x.c.freeze!=null)throw Error('Select an audio or camera layer over a 1× video.')
+    if(T.state(project,l).locked)throw Error('Unlock the selected track to sync it.')
+    const match=await runMedia('Matching audio to V1',()=>bridge.matchSound(x.c.asset,l.asset))
+    const delta=x.start-x.c.in+match.offset
+    if(delta>=x.end||delta+source.duration<=x.start)throw Error('The matching sound lies outside this cut.')
+    change(()=>{
+      T.align(l,Math.max(0,-delta),Math.max(0,delta),source.duration)
+      notice('Aligned to V1 · '+Math.round(match.offset*1000)+' ms source difference')
+    })
   }
   function action(key,b){
     const row=current(),src=asset(row?.asset),ids=picks(),g=closed(selected)
@@ -112,6 +128,7 @@ const Cut=(()=>{
       if(key==='leave')opened.pop()
       selection=[];paint();return
     }
+    if(['delete','duplicate','copyStyle'].includes(key)&&!row)return
     if(key==='copyStyle'){
       if(row)clipboard={type:row.type,values:T.attributes(row)}
       return notice('Appearance and sound copied.')
@@ -178,7 +195,15 @@ const Cut=(()=>{
       if(key==='detach'){selected=T.detach(project,row);return}
       if(key==='syncPoint')return T.align(row,sync,time,src.duration)
       if(key==='angle'){selected=T.angle(project,row,time);return}
-      if(key==='reverse'||key==='stabilize'){row[key]=!row[key];return}
+      if(key==='reverse'||key==='stabilize'){
+        row[key]=!row[key]
+        if(key==='reverse'&&row.reverse){
+          const cost=project.clips.reduce((sum,c)=>sum+(c.reverse?T.reverseBytes(c,asset(c.asset)):0),0)
+          if(cost>T.reverseBudget)
+            throw Error('Reverse needs a shorter source. Split the clip first.')
+        }
+        return
+      }
       if(key==='ramp')return T.ramp(project,row,from,to,steps)
       if(key==='freeze'){
         if(S.at(project,time)?.c!==row)throw Error('Move the playhead into the selected clip.')
@@ -186,5 +211,5 @@ const Cut=(()=>{
       }
     })
   }
-  return {reset,choose,picks,closed,blocks,controls,bar,inspector,marked,rangeLabel,action}
+  return {reset,choose,picks,closed,blocks,controls,bar,inspector,marked,rangeLabel,matchSound,action}
 })()

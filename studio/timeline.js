@@ -1,5 +1,10 @@
 'use strict'
 function createTimeline(S){
+  const reverseBytes=(c,a)=>{
+    const [n,d]=String(a.rate).split('/').map(Number)
+    return a.width*a.height*2*Math.ceil((c.out-c.in)*(n/d||60))
+  }
+  const reverseBudget=768*1024*1024
   const items=p=>[...p.clips,...p.layers]
   const lane=c=>c.track||(!c.type?'V1':c.type==='music'?'A1':c.type==='pip'?'V2':['caption','title'].includes(c.type)?'T':'FX')
   const valid=k=>/^(?:V[1-9]|A[1-9]|FX|T)$/.test(k)
@@ -261,7 +266,7 @@ function createTimeline(S){
     Object.assign(next,{w:1,x:.5,y:.5,opacity:1,off:!c.off,volume:0})
     return next.id
   }
-  return {items,lane,lanes,state,ensure,clean,range,checkLocks,free,program,snap,inherit,splitLayer,ripple,cutRange,
+  return {reverseBudget,reverseBytes,items,lane,lanes,state,ensure,clean,range,checkLocks,free,program,snap,inherit,splitLayer,ripple,cutRange,
     remove,duplicate,attributes,join,trim,retime,freeze,ramp,detach,align,angle}
 }
 if(typeof module!=='undefined')module.exports=createTimeline

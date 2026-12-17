@@ -91,6 +91,39 @@ async function inspect(file,{quick=false,signal}={}){
   }
   return asset
 }
+async function matchSound(reference,other,signal){
+  async function envelope(a){
+    if(!a.audio||a.offline)throw Error('Both sources need online audio for sound matching.')
+    const pcm=await run('ffmpeg',[...common,...input,'-i',a.file,'-map','0:a:0','-vn','-t','60','-ac','1','-ar','8000','-f','s16le','pipe:1'],{signal,limit:1100000,timeout:45000})
+    const values=new Float64Array(Math.floor(pcm.length/160))
+    for(let i=0;i<values.length;i++){
+      let energy=0
+      for(let j=0;j<160;j+=2)energy+=pcm.readInt16LE(i*160+j)**2
+      values[i]=Math.log1p(energy/80000)
+    }
+    return values
+  }
+  const a=await envelope(reference),b=await envelope(other)
+  const required=Math.max(100,Math.ceil(Math.min(a.length,b.length)*.55))
+  const scores=[]
+  for(let lag=Math.max(-2000,required-b.length);lag<=Math.min(2000,a.length-required);lag++){
+    const low=Math.max(0,lag),high=Math.min(a.length,b.length+lag),n=high-low
+    let xy=0,xx=0,yy=0,x=0,y=0
+    for(let i=low;i<high;i++){
+      const u=a[i],v=b[i-lag]
+      x+=u;y+=v;xy+=u*v;xx+=u*u;yy+=v*v
+    }
+    const vx=xx-x*x/n,vy=yy-y*y/n
+    if(vx<n*.02||vy<n*.02)continue
+    const score=(xy-x*y/n)/Math.sqrt(vx*vy)
+    scores.push({lag,score})
+  }
+  scores.sort((a,b)=>b.score-a.score)
+  const best=scores[0],alternate=scores.find(x=>Math.abs(x.lag-best.lag)>10)
+  if(!best||best.score<.65||alternate&&best.score-alternate.score<.06)
+    throw Error('No clear audio match. Use a shared clap or another cue and Align source.')
+  return {offset:best.lag/100,score:best.score}
+}
 function graph(project,assets,pictures,mode){
   const p=S.clean(project,assets),total=S.duration(p),gif=mode==='gif',proxy=mode==='preview'
   const window=p.edit?.only?S.timeline.range(p.edit):null
@@ -133,9 +166,8 @@ function graph(project,assets,pictures,mode){
     const len=straight?(next-frames)/fps:S.span(c)
     frames=next
     if(c.reverse){
-      const [num,den]=String(a.rate).split('/').map(Number)
-      reverseBytes+=a.width*a.height*2*Math.ceil((c.out-c.in)*(num/den||60))
-      if(reverseBytes>768*1024*1024)throw Error('Reverse would buffer too many frames. Shorten the reversed clips or use a smaller source.')
+      reverseBytes+=S.timeline.reverseBytes(c,a)
+      if(reverseBytes>S.timeline.reverseBudget)throw Error('Reverse would buffer too many frames. Shorten the reversed clips or use a smaller source.')
     }
     const idx=source(a.file,a.type==='image',held?c.freeze:c.in,held?.25:c.out-c.in)
     const bw=even(w*(1-2*p.padding)),bh=even(h*(1-2*p.padding))
@@ -269,4 +301,4 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
     await f.rm(work,{recursive:true,force:true}).catch(()=>{})
   }
 }
-module.exports={mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}
+module.exports={matchSound,mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}

@@ -270,10 +270,10 @@ function timeline(){
   const total=lengthOf()
   const usable=Math.max(100,tracks.clientWidth-leftEdge-38)
   if(autoFit){
-    scale=S.clamp(usable/Math.max(total,8),.002,160)
+    scale=S.clamp(usable/Math.max(total,4),.002,300)
     $('#zoom').value=Math.round(100*Math.sqrt(scale/300))
   }
-  const seconds=Math.max(usable/scale,total+.12)
+  const seconds=Math.max(usable/scale,total)
   plot.style.width=(leftEdge+seconds*scale+24)+'px'
   const intervals=[.1,.25,.5,1,2,5,10,20,30,60,120,300,600,1200,3600,7200,14400,43200]
   const step=intervals.find(n=>n*scale>=66)||86400
@@ -347,7 +347,7 @@ plot.addEventListener('pointerdown',e=>{
   const block=e.target.closest('.block')
   const pos=locate(e)
   if(!block){
-    select()
+    if(!e.target.closest('.ruler'))select()
     const jump=ev=>seek(ev.altKey?locate(ev):S.timeline.snap(project,locate(ev),6/scale))
     jump(e);dragging(jump);return
   }
@@ -444,14 +444,14 @@ document.ondrop=e=>{
 }
 function autoZoom(){
   const c=current()
-  if(!c||c.type)return notice('Select a screen recording on the video track first.')
+  if(!c||c.type||c.freeze!=null)return notice('Select a screen recording on the video track first.')
   const clicks=asset(c.asset).clicks?.filter(q=>q.t>=c.in&&q.t<c.out-.2)
   if(!clicks?.length)return notice('No clicks in this clip. Enable Track cursor before recording.',true)
   const part=S.sequence(project).find(x=>x.c===c)
   change(()=>{
     let prev=-2,n=0
     for(const q of clicks){
-      const t=(q.t-c.in)/c.speed
+      const t=(c.reverse?c.out-q.t:q.t-c.in)/c.speed
       if(t<prev+1.6||n>=24)continue
       project.layers.push(S.layer('zoom',part.start+t,{x:q.x,y:q.y,len:Math.min(1.45,part.end-part.start-t)}))
       prev=t;n++
@@ -586,6 +586,9 @@ async function action(key,b){
     case 'delete':case 'duplicate':case 'copyStyle':case 'pasteStyle':case 'join':case 'reverse':case 'stabilize':
     case 'detach':case 'syncPoint':case 'angle':case 'ramp':case 'freeze':case 'cut':case 'trimIn':case 'trimOut':
       return Cut.action(key,b)
+    case 'matchSound':return job(Cut.matchSound)
+    case 'fullAngle':case 'inset':if(row?.type==='pip')change(()=>Object.assign(row,key==='fullAngle'?
+      {w:1,x:.5,y:.5,opacity:1,off:false}:{w:.26,x:.84,y:.82,opacity:1,off:false}));return
     case 'adjust':if(modal.open)dismiss();return addLayer('adjust')
     case 'left':case 'right':if(row&&!row.type)change(()=>{
       const list=project.clips,index=list.indexOf(row)
