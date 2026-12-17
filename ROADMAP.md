@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 2 of 15 phases complete**
+**Approved 15 December 2026 · Windows PC first · 3 of 15 phases complete**
 
-**Next up** · Phase 03 · Media engine and library. Add collections, search, background previews, proxy editing and bulk relinking.
+**Next up** · Phase 04 · Advanced screen recording. Start with multi-monitor capture, separate recording tracks, replay and recording safety.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -26,11 +26,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
   **Results** — [Project and recovery guide](docs/studio/phase-02/README.md) · [Test report](docs/studio/phase-02/TESTS.md) · [Project engine](https://github.com/drabkb786/shot-record/commit/8753d7df851a9c22dabd675e953857ac9925cff3) · [Tested revision](https://github.com/drabkb786/shot-record/commit/f278435618be54f42531c08ef6bc00cc158aadc3) · [Windows upgrade and transfer](https://github.com/drabkb786/shot-record/actions/runs/49479792670)
 
-- [ ] **03 · Media engine and library** — Critical
+- [x] **03 · Media engine and library** — Critical
 
   Add folders, collections, favorites, recent media, search, duplicate detection, metadata, image sequences and format conversion. Generate thumbnails, waveforms and low-resolution proxies in the background. Support bulk relinking.
 
   **Completion check** — Import mixed media, relink a moved folder, edit using proxies and confirm the final export uses the original resolution and timing.
+
+  **Results** — [Media guide](docs/studio/phase-03/README.md) · [Test report](docs/studio/phase-03/TESTS.md) · [Media engine](https://github.com/drabkb786/shot-record/commit/7336a9972214eb3a332b8b69e23edba90006b3d9) · [Tested revision](https://github.com/drabkb786/shot-record/commit/b774d724f01183cf98b24adafa98cd2199c1a7d0) · [Windows installation, export and transfer](https://github.com/drabkb786/shot-record/actions/runs/50004727160)
 
 ## Recording and editing
 
