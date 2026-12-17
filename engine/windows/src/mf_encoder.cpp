@@ -1,4 +1,5 @@
 #include "mf_encoder.h"
+#include "presenter.h"
 
 #include "audio_sample_utils.h"
 
@@ -443,7 +444,7 @@ bool buildAacOutputType(
     return true;
 }
 
-void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameView& webcamFrame, int corner) {
+void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameView& webcamFrame, int corner, int background) {
     if (!webcamFrame.data || webcamFrame.width <= 0 || webcamFrame.height <= 0 || width <= 0 || height <= 0) {
         return;
     }
@@ -472,6 +473,14 @@ void compositeWebcam(BYTE* destination, int width, int height, const BgraFrameVi
             const int sourceX = static_cast<int>((static_cast<int64_t>(x) * webcamFrame.width) / overlayWidth);
             const BYTE* source = webcamFrame.data + (sourceY * webcamFrame.width + sourceX) * 4;
             BYTE* target = destinationRow + x * 4;
+            if (background && source[1] > 70 && source[1] > std::max(source[0],source[2]) + 35) {
+                if (background == 2) {
+                    target[0] = static_cast<BYTE>(110 + 90 * x / overlayWidth);
+                    target[1] = static_cast<BYTE>(36 + 60 * y / overlayHeight);
+                    target[2] = 56;
+                }
+                continue;
+            }
             target[0] = source[0];
             target[1] = source[1];
             target[2] = source[2];
@@ -589,7 +598,9 @@ FrameSize fitH264FrameSize(int width, int height, int fps) {
     width = (std::max(2, width) / 2) * 2;
     height = (std::max(2, height) / 2) * 2;
 
-    if (frameMacroblocks(width, height) <= kMaxFrameMacroblocks &&
+    if (width <= kMaxHardwareSide && height <= kMaxHardwareSide &&
+        frameMacroblocks(width, height) * fps <= kMaxMacroblocksPerSecond &&
+        frameMacroblocks(width, height) <= kMaxFrameMacroblocks &&
         macroblocks(width) <= kMaxSideMacroblocks && macroblocks(height) <= kMaxSideMacroblocks) {
         return {width, height};
     }
@@ -674,6 +685,8 @@ bool MFEncoder::initialize(
     ID3D11DeviceContext* context,
     const AudioInputFormat* audioFormat,
     MFEncoderOptions options) {
+    presenter_ = options.presenter;
+    background_ = options.keyBackground;
     cameraCorner_ = options.cameraCorner;
     width_ = (std::max(2, width) / 2) * 2;
     height_ = (std::max(2, height) / 2) * 2;
@@ -1060,13 +1073,14 @@ bool MFEncoder::copyFrameToBuffer(
     }
 
     auto* source = static_cast<const BYTE*>(mapped.pData);
-    if (webcamFrame) {
+    if (webcamFrame || presenter_) {
 
         bgraScratch_.resize(static_cast<size_t>(rowBytes) * height_);
         for (int y = 0; y < height_; y += 1) {
             std::memcpy(bgraScratch_.data() + rowBytes * y, source + mapped.RowPitch * y, rowBytes);
         }
-        compositeWebcam(bgraScratch_.data(), width_, height_, *webcamFrame, cameraCorner_);
+        if (presenter_) presenter_->draw(bgraScratch_.data(), width_, height_);
+        if (webcamFrame) compositeWebcam(bgraScratch_.data(), width_, height_, *webcamFrame, cameraCorner_, background_);
         convertBgraToNv12Bt709(bgraScratch_.data(), static_cast<int>(rowBytes), width_, height_, destination);
     } else {
         convertBgraToNv12Bt709(source, static_cast<int>(mapped.RowPitch), width_, height_, destination);

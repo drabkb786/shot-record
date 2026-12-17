@@ -13,6 +13,9 @@
 #include "webcam_preview.h"
 #include "capture_session.h"
 #include "capture_area.h"
+#include "presenter.h"
+#include "recording_tracks.h"
+#include "replay.h"
 
 #include <winrt/Windows.Foundation.h>
 
@@ -516,7 +519,8 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
     return true;
 }
 
-void readCaptureCommands(CaptureControl& control, const std::function<void(bool)>& onPauseChanged) {
+void readCaptureCommands(CaptureControl& control, const std::function<void(bool)>& onPauseChanged,
+                         const std::function<void(const std::string&)>& extra) {
     std::string line;
     while (std::getline(std::cin, line)) {
         if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
@@ -544,6 +548,7 @@ void readCaptureCommands(CaptureControl& control, const std::function<void(bool)
             control.cv.notify_all();
             continue;
         }
+        if (!control.stopRequested) extra(line);
     }
 
     std::cerr << "[stop-timing] step=stdin-eof elapsed_ms=0" << std::endl;
@@ -802,7 +807,21 @@ int wmain(int argc, wchar_t* argv[]) {
                   << "}" << std::endl;
     }
 
+    const int replaySeconds = std::clamp(findInt(request, "replaySeconds", 0), 0, 30);
+    const bool splitAudio = findBool(request, "stems", false);
+    const bool live = findBool(request, "presenter", false);
+    const std::wstring base(argv[2]);
+    Presenter presenter;
+    Replay replay(replaySeconds, width, height, encoderAudioFormat, base.substr(0, base.size()-12));
+    RecordingTrack micFile, pcFile;
+    if (splitAudio && ((config.captureMic && !micFile.open(base + L".mic.wav", encoderAudioFormat)) ||
+                         (config.captureSystemAudio && !pcFile.open(base + L".pc.wav", encoderAudioFormat)))) {
+        std::cerr << "ERROR: Could not open separate audio tracks." << std::endl;
+        return 1;
+    }
     MFEncoderOptions encoderOptions{};
+    encoderOptions.presenter = live ? &presenter : nullptr;
+    encoderOptions.keyBackground = findInt(request, "backdrop", 0);
     encoderOptions.cameraCorner = findInt(request, "cameraCorner", 0);
     encoderOptions.preferSoftwareEncoder = config.preferSoftwareEncoder;
     encoderOptions.injectDefaultSinkWriterFailureOnce = injectDefaultSinkWriterFailureOnce;
@@ -812,7 +831,7 @@ int wmain(int argc, wchar_t* argv[]) {
 
     encoderOptions.useDxgiInput =
         readEnvInt("OPENSCREEN_WGC_ENABLE_DXGI_INPUT", 0) == 1 &&
-        !config.preferSoftwareEncoder &&
+        !live && !replaySeconds && !config.preferSoftwareEncoder &&
         (!config.webcamEnabled || writeSeparateWebcam);
     if (width != captureWidth || height != captureHeight) {
         encoderOptions.sourceWidth = captureWidth;
@@ -887,7 +906,10 @@ int wmain(int argc, wchar_t* argv[]) {
     uint64_t latestWebcamSequence = 0;
     bool hasVisibleWebcamFrame = false;
     uint64_t cameraUpdates = 0;
-    int64_t lastCameraHns = 0;
+    int64_t lastCameraHns = 0, firstCameraHns = -1;
+    int64_t firstVideo = -1, lastVideo = 0, audioEnd = 0;
+    uint64_t submitted = 0, updates = 0;
+    LARGE_INTEGER origin{};
 
     std::timed_mutex frameMutex;
     std::condition_variable_any frameCv;
@@ -1058,7 +1080,7 @@ int wmain(int argc, wchar_t* argv[]) {
                 if (latestFrameTexture) {
 
                     bool captured = false;
-                    if (!usesDxgiInput && !pictureChanged &&
+                    if (!live && !usesDxgiInput && !pictureChanged &&
                         encoder.repeatLastVideoSample(frameTimestampHns, videoSample)) {
 
                         captured = true;
@@ -1093,6 +1115,13 @@ int wmain(int argc, wchar_t* argv[]) {
                 legacyLock.unlock();
             }
 
+            if (hasWebcamSample && firstCameraHns < 0) firstCameraHns = lastWebcamTimestampHns;
+            if (hasVideoSample) {
+                if (firstVideo < 0) firstVideo = lastEncodedVideoTimestampHns;
+                lastVideo = lastEncodedVideoTimestampHns;
+                ++submitted;
+                if (replaySeconds) replay.video(videoSample.Get(), lastVideo);
+            }
             if (hasWebcamSample && !webcamEncoder.submitVideoSample(webcamSample.Get())) {
                 encodeFailed = true;
                 control.requestStop();
@@ -1113,6 +1142,7 @@ int wmain(int argc, wchar_t* argv[]) {
                     Hns(videoClock.nextDueHns() - nowHns)),
                 frameDuration));
         }
+        updates = uniqueFrames;
         const auto pacingElapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                                          std::chrono::steady_clock::now() - control.recordingStartedAt)
                                          .count();
@@ -1149,6 +1179,8 @@ int wmain(int argc, wchar_t* argv[]) {
             config.captureMic,
             config.microphoneGain,
             [&](const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
+                audioEnd = timestampHns + durationHns;
+                if (replaySeconds) replay.audio(data, byteCount, timestampHns);
                 if (!encoder.writeAudio(data, byteCount, timestampHns, durationHns)) {
                     encodeFailed = true;
                     control.requestStop();
@@ -1157,6 +1189,13 @@ int wmain(int argc, wchar_t* argv[]) {
                 return true;
             });
 
+        if (splitAudio) audioMixer->tracks = [&](const BYTE* mic, const BYTE* pc, DWORD n) {
+            if (micFile.append(mic,n) && pcFile.append(pc,n)) return true;
+            std::cerr << "ERROR: Could not write a separate audio track. Check available space." << std::endl;
+            encodeFailed = true;
+            control.requestStop();
+            return false;
+        };
         if (!audioMixer->start()) {
             std::cerr << "ERROR: Failed to start native audio mixer" << std::endl;
             return false;
@@ -1268,15 +1307,25 @@ int wmain(int argc, wchar_t* argv[]) {
         return 1;
     }
 
+    std::mutex commandGate;
     std::thread stdinThread(readCaptureCommands, std::ref(control), [&](bool isPaused) {
         if (audioMixer) {
             audioMixer->setPaused(isPaused);
         }
+        if (isPaused) presenter.command("hide");
+    }, [&](const std::string& cmd) {
+        std::scoped_lock lock(commandGate);
+        if (control.stopRequested) return;
+        if (cmd == "replay") replay.save();
+        else if (audioMixer && (cmd == "mic-off" || cmd == "mic-on")) audioMixer->mute(true, cmd == "mic-off");
+        else if (audioMixer && (cmd == "pc-off" || cmd == "pc-on")) audioMixer->mute(false, cmd == "pc-off");
+        else if (live) presenter.command(cmd);
     });
 
     if (audioMixer) {
         audioMixer->beginTimeline();
     }
+    QueryPerformanceCounter(&origin);
     control.recordingStartedAt = std::chrono::steady_clock::now();
     startVideoWriter();
 
@@ -1308,7 +1357,8 @@ int wmain(int argc, wchar_t* argv[]) {
         return 1;
     }
 
-    std::cout << "{\"event\":\"recording-started\",\"schemaVersion\":2}" << std::endl;
+    std::cout << "{\"event\":\"recording-started\",\"schemaVersion\":2,\"clock\":" << origin.QuadPart
+              << ",\"width\":" << width << ",\"height\":" << height << "}" << std::endl;
     std::cout << "Recording started" << std::endl;
 
     control.waitForStop(findBool(request, "setupTest", false));
@@ -1394,6 +1444,10 @@ int wmain(int argc, wchar_t* argv[]) {
     if (audioMixer) {
         audioMixer->stop();
     }
+    if (!micFile.finish() || !pcFile.finish()) {
+        std::cerr << "ERROR: Could not finalize separate audio tracks" << std::endl;
+        encodeFailed = true;
+    }
     logStopStep("audio-mixer");
     beginStopStep("video-writer-join", stepBudgetMs);
     if (wgcDrained) {
@@ -1438,6 +1492,10 @@ int wmain(int argc, wchar_t* argv[]) {
         std::cerr << "ERROR: Failed to finalize the recording" << std::endl;
     }
 
+    {
+        std::scoped_lock lock(commandGate);
+        replay.finish();
+    }
     if (!encodeFailed && screenFinalized) {
         const LevelMeter mic = audioMixer ? audioMixer->microphoneLevel : LevelMeter{};
         const LevelMeter pc = audioMixer ? audioMixer->systemLevel : LevelMeter{};
@@ -1446,6 +1504,10 @@ int wmain(int argc, wchar_t* argv[]) {
                   << ",\"pcPeak\":" << pc.peak
                   << ",\"pcMs\":" << pc.activeMs(encoderAudioFormat.sampleRate, encoderAudioFormat.channels)
                   << ",\"cameraUpdates\":" << cameraUpdates
+                  << ",\"videoFrames\":" << submitted << ",\"sourceFrames\":" << updates
+                  << ",\"firstVideoMs\":" << firstVideo / 10000
+                  << ",\"lastVideoMs\":" << lastVideo / 10000 << ",\"audioMs\":" << audioEnd / 10000
+                  << ",\"cameraOffsetMs\":" << (firstCameraHns < 0 ? 0 : firstCameraHns / 10000)
                   << ",\"lastCameraMs\":" << lastCameraHns / 10000 << "}" << std::endl;
         std::cout << "{\"event\":\"recording-stopped\",\"schemaVersion\":2,\"screenPath\":\""
                   << jsonEscape(config.outputPath) << "\"";

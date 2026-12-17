@@ -149,6 +149,8 @@ public:
     void beginTimeline();
     void setPaused(bool paused);
     void stop();
+    std::function<bool(const BYTE*, const BYTE*, DWORD)> tracks;
+    void mute(bool mic, bool muted);
     LevelMeter systemLevel;
     LevelMeter microphoneLevel;
     void pushSystem(const BYTE* data, DWORD byteCount);
@@ -170,6 +172,7 @@ private:
     AudioInputFormat format_{};
     AudioInputFormat systemFormat_{};
     AudioInputFormat microphoneFormat_{};
+    bool micMuted_ = false, pcMuted_ = false;
     bool includeSystem_ = false;
     bool includeMicrophone_ = false;
     double microphoneGain_ = 1.0;

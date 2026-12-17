@@ -854,6 +854,19 @@ void AudioMixer::stop() {
     }
 }
 
+void AudioMixer::mute(bool mic, bool muted) {
+    std::scoped_lock lock(mutex_);
+    if (mic) {
+        micMuted_ = muted;
+        microphoneQueue_.clear();
+        microphoneDecimator_.reset();
+    } else {
+        pcMuted_ = muted;
+        systemQueue_.clear();
+        systemDecimator_.reset();
+    }
+}
+
 void AudioMixer::pushSystem(const BYTE* data, DWORD byteCount) {
     if (!includeSystem_ || stopRequested_) {
         return;
@@ -861,7 +874,7 @@ void AudioMixer::pushSystem(const BYTE* data, DWORD byteCount) {
 
     {
         std::scoped_lock lock(mutex_);
-        if (paused_) {
+        if (paused_ || pcMuted_) {
             return;
         }
         append(systemQueue_, systemStarved_, data, byteCount, systemFormat_, 1.0, systemDecimator_, systemLevel);
@@ -876,7 +889,7 @@ void AudioMixer::pushMicrophone(const BYTE* data, DWORD byteCount) {
 
     {
         std::scoped_lock lock(mutex_);
-        if (paused_) {
+        if (paused_ || micMuted_) {
             return;
         }
 
@@ -941,7 +954,7 @@ void AudioMixer::mixLoop() {
     const size_t chunkBytes = static_cast<size_t>(chunkFrames) * format_.blockAlign;
     const uint64_t cushionFrames = static_cast<uint64_t>(format_.sampleRate) * MixerCushionMs / 1000;
     std::vector<BYTE> mixedChunk;
-    std::vector<BYTE> sourceChunk;
+    std::vector<BYTE> sourceChunk, pcChunk;
 
     std::chrono::steady_clock::time_point clockStart;
 
@@ -960,8 +973,8 @@ void AudioMixer::mixLoop() {
                 std::scoped_lock lock(mutex_);
                 mixedChunk.assign(chunkBytes, 0);
                 if (includeSystem_) {
-                    pop(systemQueue_, systemStarved_, sourceChunk, chunkBytes);
-                    mixAudioInPlace(mixedChunk, sourceChunk.data(), static_cast<DWORD>(sourceChunk.size()), format_);
+                    pop(systemQueue_, systemStarved_, pcChunk, chunkBytes);
+                    mixAudioInPlace(mixedChunk, pcChunk.data(), static_cast<DWORD>(pcChunk.size()), format_);
                 }
                 if (includeMicrophone_) {
                     pop(microphoneQueue_, microphoneStarved_, sourceChunk, chunkBytes);
@@ -976,6 +989,10 @@ void AudioMixer::mixLoop() {
                 static_cast<int64_t>((emittedFrames_ * HnsPerSecond) / format_.sampleRate);
             const int64_t durationHns =
                 static_cast<int64_t>((static_cast<uint64_t>(chunkFrames) * HnsPerSecond) / format_.sampleRate);
+            if (tracks && !tracks(sourceChunk.data(), pcChunk.data(), static_cast<DWORD>(chunkBytes))) {
+                stopRequested_ = true;
+                return false;
+            }
             if (!output_(mixedChunk.data(), static_cast<DWORD>(mixedChunk.size()), timestampHns, durationHns)) {
                 stopRequested_ = true;
                 return false;

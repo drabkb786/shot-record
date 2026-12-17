@@ -43,7 +43,11 @@ struct AudioInputFormat {
     UINT32 avgBytesPerSec = 0;
 };
 
+class Presenter;
+
 struct MFEncoderOptions {
+    Presenter* presenter = nullptr;
+    int keyBackground = 0;
     int cameraCorner = 0;
     bool preferSoftwareEncoder = false;
     bool injectDefaultSinkWriterFailureOnce = false;
@@ -201,6 +205,8 @@ private:
     Microsoft::WRL::ComPtr<IMFMediaBuffer> lastVideoBuffer_;
 
     Microsoft::WRL::ComPtr<IMFSample> pendingVideoSample_;
+    Presenter* presenter_ = nullptr;
+    int background_ = 0;
     int cameraCorner_ = 0;
     int width_ = 0;
     int height_ = 0;
