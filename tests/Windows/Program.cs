@@ -99,7 +99,9 @@ static class Program
             Console.WriteLine("Second track offset ms "+report.tracks[1].offsetMs);
             var clip=Directory.GetFiles(root,"* Replay 1.mp4")[0];
             long ms=await Media.Duration(clip);
-            Check(ms>4000 && ms<=5400,"Rolling 5s replay "+ms+" ms "+await Engine.Verify(engine,clip,true));
+            var decoded=await Engine.Verify(engine,clip,true);
+            var countText=System.Text.RegularExpressions.Regex.Match(decoded,@"decoded=(\d+)").Groups[1].Value;
+            Check(ms>4000 && ms<=5100 && int.Parse(countText)<=60,"Rolling 5s replay "+ms+" ms "+decoded);
             Console.WriteLine("Main "+await Engine.Verify(engine,screen,true));
             Console.WriteLine("Second "+await Engine.Verify(engine,other,true));
             int count=0;
@@ -121,13 +123,19 @@ static class Program
             Check(child.ExitCode == 0, "Synthetic video with 440 Hz audio");
         }
         var metrics = new CaptureStats { MicPeak = 9600, MicMs = 1150, CameraUpdates = 50, LastCameraMs = 2270 };
-        var sampleReport = SetupCheck.Inspect(await Engine.Verify(Engine.Prepare(), source, true), metrics, 25, true, true, true, false);
+        var toneInfo=await Engine.Verify(Engine.Prepare(),source,true);
+        Console.WriteLine("Synthetic A/V timing "+toneInfo.Replace(Environment.NewLine," ").Replace("\n"," "));
+        var sampleReport = SetupCheck.Inspect(toneInfo, metrics, 25, true, true, true, false);
         Check(sampleReport[1].Passed == true && sampleReport[2].Passed == false && sampleReport[3].Passed == true &&
             sampleReport[4].Passed == true, "Decoded AAC tone and isolated silent PC audio");
         var quiet = SetupCheck.Inspect("H264 640x480 decoded=240 span_ms=7967\naudio_peak=0 active_ms=0",
             metrics, 30, true, false, true, false);
         Check(quiet[0].Passed == true && quiet[2].Passed == null && quiet[3].Passed == false &&
             quiet[4].Passed == false, "Silent export and stale webcam flagged");
+        var late=SetupCheck.Inspect("H264 640x480 decoded=200 span_ms=7967\naudio_peak=1200 active_ms=2100\naudio_start_ms=30 audio_end_ms=8400",
+            metrics,30,true,false,false,false);
+        Check(late[0].Detail.Contains("40 estimated") && late[3].Passed==false && late[3].Detail.Contains("+400 ms"),
+            "Late audio endpoints and missed frame slots flagged");
         Check(!SetupCheck.Summary(sampleReport, 25).Contains(source) && metrics.Warning(true,true,true,8000).Contains("webcam"),
             "Summary omits source paths and warns about stale camera");
         var token = System.Threading.CancellationToken.None;

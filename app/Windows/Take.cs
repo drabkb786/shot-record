@@ -92,7 +92,7 @@ namespace NowayShot
             [DataMember] public long offsetMs;
         }
         [DataMember] public int version = 1, fps, width, height;
-        [DataMember] public long frames, missedSlots, sourceUpdates, videoMs, audioMs;
+        [DataMember] public long frames, missedSlots, sourceUpdates, videoMs, audioMs, firstVideoMs, lastCameraMs, cameraUpdates;
         [DataMember] public string warning;
         [DataMember] public List<Track> tracks = new List<Track>();
 
@@ -107,6 +107,7 @@ namespace NowayShot
             long duration = Math.Max(0,stats.LastVideoMs - stats.FirstVideoMs);
             var take = new Take { fps=fps, width=main.Width, height=main.Height, frames=stats.Frames,
                 sourceUpdates=stats.Updates, videoMs=duration, audioMs=stats.AudioMs,
+                firstVideoMs=stats.FirstVideoMs, lastCameraMs=stats.LastCameraMs, cameraUpdates=stats.CameraUpdates,
                 missedSlots=Math.Max(0, 1 + (duration * fps + 500)/1000 - stats.Frames), warning=warning };
             take.Add(file,"screen");
             take.Add(main.CameraFile,"camera",stats.CameraOffsetMs - stats.FirstVideoMs);

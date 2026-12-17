@@ -5,7 +5,6 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 
 namespace NowayShot
 {
@@ -79,7 +78,11 @@ namespace NowayShot
         {
             if (page==null) throw new InvalidOperationException("Capture an area first.");
             string tmp=file+".tmp";
-            using (var output=File.Open(tmp,FileMode.CreateNew,FileAccess.Write)) page.Save(output,ImageFormat.Png);
+            using (var output=File.Open(tmp,FileMode.CreateNew,FileAccess.Write))
+            {
+                try { page.Save(output,ImageFormat.Png); }
+                catch { output.Close(); File.Delete(tmp); throw; }
+            }
             try { File.Move(tmp,file); }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }

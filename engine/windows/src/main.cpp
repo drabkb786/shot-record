@@ -31,6 +31,7 @@
 #include <mutex>
 #include <ratio>
 #include <string>
+#include <string_view>
 #include <thread>
 
 namespace {
@@ -812,7 +813,9 @@ int wmain(int argc, wchar_t* argv[]) {
     const bool live = findBool(request, "presenter", false);
     const std::wstring base(argv[2]);
     Presenter presenter;
-    Replay replay(replaySeconds, width, height, encoderAudioFormat, base.substr(0, base.size()-12));
+    constexpr std::wstring_view suffix = L".partial.mp4";
+    Replay replay(replaySeconds, width, height, encoderAudioFormat,
+                  base.ends_with(suffix) ? base.substr(0,base.size()-suffix.size()) : base);
     RecordingTrack micFile, pcFile;
     if (splitAudio && ((config.captureMic && !micFile.open(base + L".mic.wav", encoderAudioFormat)) ||
                          (config.captureSystemAudio && !pcFile.open(base + L".pc.wav", encoderAudioFormat)))) {

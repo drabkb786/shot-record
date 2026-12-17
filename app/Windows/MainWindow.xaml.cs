@@ -106,7 +106,7 @@ namespace NowayShot
             var sources = CaptureTarget.List(WindowMode.IsChecked == true || GameMode.IsChecked == true);
             Targets.ItemsSource = sources;
             Targets.SelectedItem = sources.FirstOrDefault(t => t.Handle == previous?.Handle && t.Title == previous?.Title)
-                                      ?? sources.FirstOrDefault();
+                                      ?? (GameMode.IsChecked==true ? null : sources.FirstOrDefault());
             UpdateTarget();
             Hint.Text = sources.Count == 0 ? "Open or restore a window, then refresh the list." : shortcuts;
         }
@@ -169,7 +169,7 @@ namespace NowayShot
             var time = elapsed.Elapsed;
             Clock.Text = $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
             if (counter!=null) counter.Text=Clock.Text;
-            if (current.Started && !current.Stopping && plan.Due(time)) Stop();
+            if (current.Started && !current.Stopping && dividing==null && plan.Due(time)) Stop();
             if (current.Started && !current.Stopping && ++diskInterval % 5 == 0 &&
                 Storage.Check(folder) == SpaceStatus.Blocked)
             {
@@ -218,7 +218,8 @@ namespace NowayShot
             if (kind=="recording-started")
             {
                 Hint.Text=$"{session.Width} × {session.Height}  ·  {plan.Rate} fps target  ·  "+shortcuts;
-                ShowControls();
+                try { ShowControls(); }
+                catch(Exception ex) { EndControls(); Hint.Text="Use recorder controls. "+ex.Message; }
             }
         }
 

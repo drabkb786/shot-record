@@ -48,7 +48,7 @@ static int decode(const wchar_t* path, bool full) {
     return count > 0 && (!full || (count >= 10 && last - first >= 5000000)) ? 0 : 16;
 }
 
-static int inspectAudio(const wchar_t* path, LevelMeter& meter, UINT32& rate, UINT32& channels) {
+static int inspectAudio(const wchar_t* path, LevelMeter& meter, UINT32& rate, UINT32& channels, LONGLONG& start, LONGLONG& stop) {
     ComPtr<IMFSourceReader> reader;
     ComPtr<IMFMediaType> format, native;
     const DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
@@ -72,7 +72,8 @@ static int inspectAudio(const wchar_t* path, LevelMeter& meter, UINT32& rate, UI
     for (;;) {
         ComPtr<IMFSample> sample;
         DWORD flags = 0;
-        if (FAILED(reader->ReadSample(stream, 0, nullptr, &flags, nullptr, &sample)) ||
+        LONGLONG t = 0;
+        if (FAILED(reader->ReadSample(stream, 0, nullptr, &flags, &t, &sample)) ||
             (flags & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED))) return -2;
         if (sample) {
             ComPtr<IMFMediaBuffer> buffer;
@@ -80,6 +81,8 @@ static int inspectAudio(const wchar_t* path, LevelMeter& meter, UINT32& rate, UI
             DWORD length = 0;
             if (FAILED(sample->ConvertToContiguousBuffer(&buffer)) ||
                 FAILED(buffer->Lock(&data, nullptr, &length))) return -2;
+            if (!samples) start = t;
+            stop = t + 10000000LL * length / (channels * 2LL * rate);
             meter.measure(data, length);
             samples = samples || length >= channels * 2;
             buffer->Unlock();
@@ -95,8 +98,10 @@ int verifyMedia(const wchar_t* path, bool full) {
     if (full && result == 0) {
         LevelMeter meter;
         UINT32 rate = 0, channels = 0;
-        int peak = inspectAudio(path, meter, rate, channels);
+        LONGLONG start = 0, stop = 0;
+        int peak = inspectAudio(path, meter, rate, channels, start, stop);
         std::cout << "audio_peak=" << peak << " active_ms=" << meter.activeMs(rate, channels) << std::endl;
+        if (peak >= 0) std::cout << "audio_start_ms=" << start/10000 << " audio_end_ms=" << stop/10000 << std::endl;
     }
     MFShutdown();
     return result;

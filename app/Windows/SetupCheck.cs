@@ -68,17 +68,28 @@ namespace NowayShot
             bool complete = !interrupted && span >= 7000;
             var results = new List<CheckResult>();
             string video = $"{match.Groups[1].Value}  ·  {frames} frames  ·  {span / 1000.0:F1} s  ·  {measured:F1} fps";
+            long missed=Math.Max(0,1+(span*fps+500)/1000-frames);
+            video += $"  ·  {missed} estimated missed slots";
             if (!complete) video += "  ·  Ended early";
             else if (measured < fps * .90) video += "  ·  Try a lower frame rate";
             results.Add(new CheckResult("Video", video, complete && measured >= fps * .90));
             results.Add(Signal("Microphone", mic, stats.MicPeak, stats.MicMs, "Speak near the selected mic."));
             results.Add(Signal("PC audio", pc, stats.PcPeak, stats.PcMs, "Play sound on the selected output."));
-            results.Add(Signal("Saved audio", mic || pc, peak, activity, "Listen to the saved clip."));
+            var saved=Signal("Saved audio", mic || pc, peak, activity, "Listen to the saved clip.");
+            var pts=Regex.Match(decoded,@"audio_start_ms=(-?\d+) audio_end_ms=(-?\d+)");
+            if ((mic || pc) && pts.Success)
+            {
+                long first=long.Parse(pts.Groups[1].Value);
+                long tail=long.Parse(pts.Groups[2].Value)-span-1000/fps;
+                saved=new CheckResult("Saved audio",saved.Detail+$"  ·  Start {first} ms, end vs video {tail:+0;-0;0} ms",
+                    saved.Passed==true && Math.Abs(first)<=150 && Math.Abs(tail)<=150);
+            }
+            results.Add(saved);
             if (!camera) results.Add(new CheckResult("Webcam", "Disabled for this test", null));
             else
             {
                 bool live = stats.CameraUpdates >= 2 && stats.LastCameraMs + 2000 >= span;
-                results.Add(new CheckResult("Webcam", live ? $"{stats.CameraUpdates} camera updates. Check the overlay in playback."
+                results.Add(new CheckResult("Webcam", live ? $"{stats.CameraUpdates} updates · Start {stats.CameraOffsetMs-stats.FirstVideoMs} ms · Last update {stats.LastVideoMs-stats.LastCameraMs} ms before end"
                     : "No recent visible frames. Check privacy settings and lighting.", live));
             }
             return results;
@@ -96,7 +107,7 @@ namespace NowayShot
         }
 
         internal static string Summary(IEnumerable<CheckResult> results, int targetFps) =>
-            "Noway Shot " + typeof(SetupCheck).Assembly.GetName().Version.ToString(3) +
+            "Noway Shot Studio 2.0 Alpha 4" +
             $" · Windows x64 · Target {targetFps} fps" + Environment.NewLine +
             string.Join(Environment.NewLine, results.Select(item => $"{item.Name}  {item.State}  {item.Detail}"));
     }

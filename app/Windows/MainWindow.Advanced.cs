@@ -58,9 +58,9 @@ namespace NowayShot
             var tags=new List<string>();
             if (plan.Start.HasValue) tags.Add(plan.Start.Value.ToString("dd MMM HH:mm"));
             if (plan.StopSeconds>0) tags.Add("Stop "+TimeSpan.FromSeconds(plan.StopSeconds));
-            if (plan.Second!=null) tags.Add("2 sources");
+            if (plan.Second!=null) tags.Insert(0,"2 sources");
             if (plan.Replay>0) tags.Add("Replay "+plan.Replay+"s");
-            if (plan.Pointer || plan.Keys) tags.Add("Live effects");
+            if (plan.Pointer || plan.Keys) tags.Insert(0,"Live effects");
             Advanced.Content=tags.Count==0 ? "Recording options" : "Options · "+string.Join(" · ",tags.Take(2));
             Advanced.ToolTip=string.Join("\n",tags)+(plan.Second==null ? "" : "\n"+plan.Second.Title);
             RecordText.Text=plan.Start.HasValue ? "Arm schedule" : "Start recording";
@@ -207,7 +207,10 @@ namespace NowayShot
                 WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,SizeToContent=SizeToContent.WidthAndHeight,
                 Background=new SolidColorBrush(Color.FromRgb(25,29,53)),Content=row,
                 Left=SystemParameters.WorkArea.Left+16,Top=SystemParameters.WorkArea.Top+16 };
-            controls.SourceInitialized+=(s,e)=>SetWindowDisplayAffinity(new WindowInteropHelper(controls).Handle,0x11);
+            controls.SourceInitialized+=(s,e)=>{
+                if (!SetWindowDisplayAffinity(new WindowInteropHelper(controls).Handle,0x11))
+                    Hint.Text="Move the floating controls outside your capture area.";
+            };
             controls.Closed+=(s,e)=>controls=null;
             controls.Show();
         }

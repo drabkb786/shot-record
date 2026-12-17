@@ -72,7 +72,7 @@ public:
 
     void video(IMFSample* sample, int64_t t) {
         if (!span || t < next) return;
-        next = (t * rate / unit + 1) * unit / rate;
+        next = ((t * rate / unit + 1) * unit + rate - 1) / rate;
         auto chunk = std::make_shared<Bytes>(w * h * 3 / 2);
         Microsoft::WRL::ComPtr<IMFMediaBuffer> buffer;
         BYTE* src = nullptr;
@@ -94,11 +94,15 @@ public:
         }
         buffer->Unlock();
         std::scoped_lock lock(gate);
-        add(frames, {t, std::move(chunk)}, 30 * rate);
+        add(frames, {t, std::move(chunk)}, static_cast<size_t>(span / unit * rate));
     }
 
     void save() {
-        if (!span || writing.exchange(true)) return;
+        if (!span) return;
+        if (writing.exchange(true)) {
+            std::cout << "{\"event\":\"replay-busy\"}\n" << std::flush;
+            return;
+        }
         if (worker.joinable()) worker.join();
         History video, audio;
         {

@@ -181,6 +181,7 @@ namespace NowayShot
                 {
                     case "capture-stats": Stats = CaptureStats.From(message); continue;
                     case "source-ended": SourceEnded = true; continue;
+                    case "replay-busy": Message?.Invoke("A replay is still being saved."); continue;
                     case "replay-saved": ++Replays; Message?.Invoke("Replay saved · " + Replays); continue;
                     case "replay-failed": Message?.Invoke("Replay unavailable. Allow more recording time and check space."); continue;
                     case "recording-started":

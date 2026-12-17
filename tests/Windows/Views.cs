@@ -29,6 +29,49 @@ internal static class Views
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    private static async Task ScheduleTest(MainWindow main)
+    {
+        var root=Path.Combine(Path.GetTempPath(),"Noway timer "+Guid.NewGuid().ToString("N"));
+        var fields=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        var plan=(RecordingPlan)typeof(MainWindow).GetField("plan",fields).GetValue(main);
+        var folder=typeof(MainWindow).GetField("folder",fields);
+        var previous=folder.GetValue(main);
+        try
+        {
+            folder.SetValue(main,root);
+            main.AreaMode.IsChecked=true;
+            typeof(MainWindow).GetField("selectedArea",fields).SetValue(main,
+                CaptureTarget.List(false)[0].WithArea(new System.Drawing.Rectangle(0,0,352,240)));
+            typeof(MainWindow).GetMethod("UpdateTarget",fields).Invoke(main,null);
+            plan.Start=DateTime.Now.AddSeconds(15);
+            plan.StopSeconds=2;
+            plan.Controls=true;
+            plan.Pointer=true;
+            plan.Replay=5;
+            Click(main.Record);
+            Require(main.Status.Text=="SCHEDULED" && !main.Settings.IsEnabled && !main.SetupButton.IsEnabled,
+                "Armed countdown locks source and setup");
+            Click(main.Record);
+            await Task.Delay(500);
+            Require(!Directory.Exists(root) && main.Record.IsEnabled && !plan.Start.HasValue,
+                "Cancelled schedule creates no files");
+            plan.Start=DateTime.Now.AddSeconds(2);
+            Click(main.Record);
+            await Task.Delay(400);
+            Require(main.Status.Text=="SCHEDULED" && !Directory.Exists(root),"Future schedule waits before opening capture");
+            var clock=Stopwatch.StartNew();
+            while (main.Status.Text!="SAVED" && clock.Elapsed.TotalSeconds<40) await Task.Delay(100);
+            Require(main.Status.Text=="SAVED" && Directory.GetFiles(root,"*.take.json").Length==1,"Scheduled start and automatic stop produced a timing report");
+            long ms=await Media.Duration(Directory.GetFiles(root,"*.mp4")[0]);
+            Require(ms>=1600 && ms<3400,"Automatic stop after two active seconds · "+ms+" ms");
+        }
+        finally
+        {
+            folder.SetValue(main,previous);
+            if (Directory.Exists(root) && main.Status.Text=="SAVED") Directory.Delete(root,true);
+        }
+    }
+
     private static async Task SetupTest(MainWindow main)
     {
         var directory = Path.Combine(Path.GetTempPath(), "Noway test " + Guid.NewGuid().ToString("N"));
@@ -110,6 +153,7 @@ internal static class Views
                     }
                 }
                 await SetupTest(main);
+                await ScheduleTest(main);
                 var editor = new EditorWindow(ShotProject.Open(video)) { Owner = main };
                 editor.Show();
                 var timeout = Stopwatch.StartNew();
