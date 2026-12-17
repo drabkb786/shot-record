@@ -16,12 +16,12 @@ dialog:has(#gradePanel) #dialogBody{height:100%}
 #gReadout{position:absolute;top:10px;left:10px;padding:5px 9px;background:#10131acf;color:#e9e9f3;font-size:11px;border-radius:5px;pointer-events:none}
 .gTransport time{min-width:57px;font-variant-numeric:tabular-nums;color:#c1c3d5;font-size:12px;text-align:right}
 .gTransport input{flex:1}
-#gScopes{display:grid;grid-template-columns:1fr 1fr .72fr;gap:9px}
-#gScopes>div{display:grid;grid-template-rows:21px minmax(0,1fr);background:#191b24;padding:9px 11px;border:1px solid #282b36;border-radius:9px;min-width:0}
+#gScopes{display:grid;grid-template-columns:1fr 1fr .72fr;grid-template-rows:minmax(0,1fr);min-height:0;gap:9px}
+#gScopes>div{display:grid;grid-template-rows:21px minmax(0,1fr);background:#191b24;padding:9px 11px;border:1px solid #282b36;border-radius:9px;min-width:0;min-height:0;overflow:hidden}
 #gScopes strong,.gSection h3{color:#dfe1ec;font-size:12px;font-weight:600}
-#gScopes canvas{height:100%;width:100%}
+#gScopes canvas{height:100%;width:100%;min-width:0;min-height:0}
 #gScopes #gVector{object-fit:contain}
-#gStats{font-variant-numeric:tabular-nums;color:#aeb2c5;font-size:11px;gap:14px}
+#gStats{white-space:nowrap;font-variant-numeric:tabular-nums;color:#aeb2c5;font-size:11px;gap:14px}
 #gStats b{color:#e1e2ec}
 .gTools{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;border-left:1px solid #333541}
 #gTabs{padding:14px 13px 11px}
@@ -54,6 +54,7 @@ dialog:has(#gradePanel) #dialogBody{height:100%}
   #gControls{padding:0 12px 10px}
   #gStats,.gLine{gap:5px}
   #gStats{font-size:10px}
+  #gScopes>div{padding:6px 7px;grid-template-rows:18px minmax(0,1fr)}
   #gHint{font-size:11px}
   .gField{min-height:31px}
   .gBody{grid-template-columns:minmax(0,1fr) 345px}
