@@ -78,14 +78,15 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   }
   inUse.add(key)
   if(a.type==='image')return el.complete&&el.naturalWidth?el:null
-  el.muted=muted||!volume
+  const run=playing&&!item.reverse&&item.freeze==null
+  el.muted=muted||!volume||!run
   el.volume=Math.min(1,volume)
   el.playbackRate=rate
-  if(el.readyState>=1&&Math.abs(el.currentTime-pos)>(playing?.19:.019)){
+  if(el.readyState>=1&&Math.abs(el.currentTime-pos)>(run?.19:.012)){
     try{el.currentTime=Math.min(Math.max(pos,0),Math.max(.001,a.duration-.01))}catch{}
   }
-  if(playing&&el.paused&&!el.ended)el.play().catch(()=>{})
-  if(!playing&&!el.paused)el.pause()
+  if(run&&el.paused&&!el.ended)el.play().catch(()=>{})
+  if(!run&&!el.paused)el.pause()
   return el.readyState>=2?el:null
 }
 function fadeLevel(t,len,amount){
@@ -107,7 +108,10 @@ function fitScreen(){
 function drawClip(part,w,h,inUse,mix){
     const c=part.c,a=asset(c.asset),t=time-part.start
     const opacity=fadeLevel(t,S.span(c),c.fade)
-    const el=mediaAt(c,a,c.in+t*c.speed,c.speed,c.volume*opacity*mix,inUse)
+    const track=S.timeline.state(project,'V1')
+    const pos=c.freeze??(c.reverse?c.out-t*c.speed-1/project.fps:c.in+t*c.speed)
+    const el=mediaAt(c,a,pos,c.speed,track.muted?0:c.volume*opacity*mix,inUse)
+    if(track.hidden)return
     if(a.offline){
       ctx.save()
       ctx.fillStyle='#292734';ctx.fillRect(0,0,w,h)
@@ -159,13 +163,17 @@ function draw(){
   ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
   if(part){
     drawScene(part,w,h,inUse)
-    for(const l of project.layers){
+    for(const l of S.timeline.program(project)){
       const offset=time-l.start
       if(offset<0||offset>=l.len)continue
       const bw=w*l.w,bh=h*l.h,x=S.clamp(w*l.x-bw/2,0,w-bw),y=S.clamp(h*l.y-bh/2,0,h-bh)
       ctx.save()
       if(l.type==='title'||l.type==='caption')caption(ctx,l,w,h)
       if(l.type==='cover'){ctx.globalAlpha=l.opacity;ctx.fillStyle=l.color;ctx.fillRect(x,y,bw,bh)}
+      if(l.type==='adjust'){
+        ctx.filter=`brightness(${l.light}) contrast(${l.contrast}) saturate(${l.sat})`
+        ctx.drawImage(canvas,0,0)
+      }
       if(l.type==='blur'){
         ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip();ctx.filter='blur(9px)';ctx.drawImage(canvas,0,0)
       }

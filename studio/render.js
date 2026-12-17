@@ -93,6 +93,8 @@ async function inspect(file,{quick=false,signal}={}){
 }
 function graph(project,assets,pictures,mode){
   const p=S.clean(project,assets),total=S.duration(p),gif=mode==='gif',proxy=mode==='preview'
+  const window=p.edit?.only?S.timeline.range(p.edit):null
+  const primary=S.timeline.state(p,'V1')
   if(!total)throw Error('Add at least one video or image to the timeline.')
   const [w,h]=S.dimensions(p,proxy?360:gif?Math.min(480,p.size):p.size)
   const fps=proxy?24:gif?15:p.fps
@@ -111,37 +113,54 @@ function graph(project,assets,pictures,mode){
     const sec=Math.min(amount,len/2,duration/2)
     return sec>0?`,${kind}fade=t=in:st=0:d=${dec(sec)},${kind}fade=t=out:st=${dec(len-sec)}:d=${dec(sec)}`:''
   }
-  const audio=(idx,len,vol,rate,ramp,effect)=>{
+  const audio=(idx,len,vol,rate,ramp,effect,reverse=false)=>{
     const fx=idx===null||!effect||effect==='Original'?'':effect==='Reduce noise'?',afftdn=nr=14:tn=1':
       ',highpass=f=85,afftdn=nr=10:tn=1,acompressor=threshold=0.125:ratio=3:attack=8:release=180:makeup=1.6'+(effect==='Podcast'?',dynaudnorm=f=150:g=9:p=0.92:m=5':'')
-    const pace=rate===.25?',atempo=0.5,atempo=0.5':rate===1?'':',atempo='+rate
+    const tempo=rate<.5?',atempo=0.5,atempo='+dec(rate*2):rate>2?',atempo=2,atempo='+dec(rate/2):rate===1?'':',atempo='+rate
+    const pace=idx===null?'':(reverse?`,atrim=duration=${dec(len*rate)},areverse,asetpts=PTS-STARTPTS`:'')+tempo
     const src=idx===null?'anullsrc=r=48000:cl=stereo,':`[${idx}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,`
     return add(src+`asetpts=PTS-STARTPTS${pace}${fx},volume=${vol},apad,atrim=duration=${dec(len)}${fade('a',len,len,ramp)},asetpts=PTS-STARTPTS`)
   }
   const asset=id=>assets.find(a=>a.id===id)
   const pairs=[]
+  let elapsed=0,frames=0,reverseBytes=0
+  const parts=S.sequence(p)
+  const straight=!parts.some(x=>x.blend)
   for(const c of p.clips){
-    const a=asset(c.asset),len=S.span(c)
-    const idx=source(a.file,a.type==='image',c.in,c.out-c.in)
+    const a=asset(c.asset),held=c.freeze!=null
+    elapsed+=S.span(c)
+    const next=Math.max(frames+1,Math.round(elapsed*fps))
+    const len=straight?(next-frames)/fps:S.span(c)
+    frames=next
+    if(c.reverse){
+      const [num,den]=String(a.rate).split('/').map(Number)
+      reverseBytes+=a.width*a.height*2*Math.ceil((c.out-c.in)*(num/den||60))
+      if(reverseBytes>768*1024*1024)throw Error('Reverse would buffer too many frames. Shorten the reversed clips or use a smaller source.')
+    }
+    const idx=source(a.file,a.type==='image',held?c.freeze:c.in,held?.25:c.out-c.in)
     const bw=even(w*(1-2*p.padding)),bh=even(h*(1-2*p.padding))
     const [light,contrast,sat]=S.looks[c.look]
-    let vf=`[${idx}:v:0]setpts=(PTS-STARTPTS)/${c.speed},fps=${fps}`
+    let vf=`[${idx}:v:0]setpts=PTS-STARTPTS`
+    if(held)vf+=',trim=end_frame=1,tpad=stop_mode=clone:stop_duration=1'
+    if(c.reverse)vf+=`,trim=duration=${dec(c.out-c.in)},reverse`
+    vf+=`,setpts=(PTS-STARTPTS)/${c.speed},fps=${fps}`
     if(c.rotate)vf+=({90:',transpose=clock',180:',hflip,vflip',270:',transpose=cclock'})[c.rotate]
     if(c.flip)vf+=',hflip'
     if(c.zoom>1)vf+=`,crop=w='trunc(iw/${c.zoom}/2)*2':h='trunc(ih/${c.zoom}/2)*2':x='(iw-ow)*${c.fx}':y='(ih-oh)*${c.fy}'`
     vf+=`,scale=${bw}:${bh}:force_original_aspect_ratio=${c.fit==='Fill'?'increase':'decrease'}:force_divisible_by=2,setsar=1`
     if(c.fit==='Fill')vf+=`,crop=${bw}:${bh}`
     vf+=',format=yuv420p'
+    if(c.stabilize)vf+=',deshake=rx=16:ry=16:edge=mirror'
     if(c.look!=='Original'||c.light!==1||c.contrast!==1||c.sat!==1)vf+=`,eq=brightness=${dec(S.clamp(c.light*light-1,-1,1))}:contrast=${dec(c.contrast*contrast)}:saturation=${dec(S.clamp(c.sat*sat,0,3))}`
     if(c.look==='Warm'||c.look==='Cool'||c.look==='Vintage'){
       const r=c.look==='Cool'?-.1:.1
       vf+=`,colorbalance=rm=${r}:bm=${-r},format=yuv420p`
     }
     vf+=`,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x${p.matte.slice(1)},tpad=stop_mode=clone:stop_duration=${dec(len)},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
+    if(primary.hidden)vf+=`,drawbox=color=0x${p.matte.slice(1)}:t=fill`
     pairs.push(add(vf+fade('',len,len,c.fade)))
-    if(!gif)pairs.push(audio(a.audio?idx:null,len,c.volume,c.speed,c.fade,c.audioFx))
+    if(!gif)pairs.push(audio(a.audio&&!held&&!primary.muted&&c.volume?idx:null,len,c.volume,c.speed,c.fade,c.audioFx,c.reverse))
   }
-  const parts=S.sequence(p)
   let video,tracks=[]
   if(!parts.some(part=>part.blend)){
     nodes.push(pairs.join('')+`concat=n=${p.clips.length}:v=1:a=${gif?0:1}[main]`+(gif?'':'[sound]'))
@@ -164,13 +183,15 @@ function graph(project,assets,pictures,mode){
     video=add(video+'format=yuv420p')
     if(!gif)tracks.push(sound)
   }
-  for(const l of p.layers){
+  for(const l of S.timeline.program(p)){
     if(l.start>=total)continue
     const len=Math.min(l.len,total-l.start),at=dec(l.start),until=dec(l.start+len)
     const on=`enable='gte(t,${at})*lt(t,${until})'`
     const width=even(w*l.w),height=even(h*l.h)
     const x=Math.round(S.clamp(w*l.x-width/2,0,w-width)),y=Math.round(S.clamp(h*l.y-height/2,0,h-height))
-    if(l.type==='cover'){
+    if(l.type==='adjust'){
+      video=add(`${video}eq=brightness=${dec(l.light-1)}:contrast=${l.contrast}:saturation=${l.sat}:${on}`)
+    }else if(l.type==='cover'){
       video=add(`${video}drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=0x${l.color.slice(1)}@${l.opacity}:t=fill:${on}`)
     } else if(l.type==='blur'||l.type==='zoom'){
       const z=l.type==='zoom',b='b'+count,c='c'+count
@@ -181,9 +202,9 @@ function graph(project,assets,pictures,mode){
       video=add(`[${b}]${patch}overlay=${z?0:left}:${z?0:top}:${on}`)
     } else if(l.type==='pip'||l.type==='music'){
       const a=asset(l.asset)
-      if(gif&&l.type==='music')continue
+      if((l.type==='music'||!l.opacity)&&(gif||!a.audio||!l.volume))continue
       const idx=source(a.file,a.type==='image',l.offset,len)
-      if(l.type==='pip'){
+      if(l.type==='pip'&&l.opacity){
         const overlay=add(`[${idx}:v:0]scale=${width}:-2,setsar=1,format=yuva420p,colorchannelmixer=aa=${l.opacity},setpts=PTS-STARTPTS+${at}/TB`)
         video=add(`${video}${overlay}overlay=x='max(0,min(W-w,W*${l.x}-w/2))':y='max(0,min(H-h,H*${l.y}-h/2))':eof_action=pass:repeatlast=0:${on}`)
       }
@@ -200,17 +221,19 @@ function graph(project,assets,pictures,mode){
       video=add(`${video}${title}overlay=0:0:${on}`)
     }
   }
+  const interval=window?`start=${dec(window.start)}:end=${dec(window.end)}`:''
+  if(window)video=add(video+`trim=${interval},setpts=PTS-STARTPTS`)
   if(gif){
     nodes.push(video+'split[ga][gb]')
     nodes.push('[ga]palettegen=stats_mode=diff[pal]')
     nodes.push('[gb][pal]paletteuse=dither=bayer[final]')
   }else{
     nodes.push(video+'format=yuv420p[final]')
-    nodes.push(tracks.join('')+(tracks.length>1?`amix=inputs=${tracks.length}:duration=first:normalize=0,`:'')+`alimiter=limit=0.96:level=0:latency=1,atrim=duration=${dec(total)}[mix]`)
+    nodes.push(tracks.join('')+(tracks.length>1?`amix=inputs=${tracks.length}:duration=first:normalize=0,`:'')+`alimiter=limit=0.96:level=0:latency=1,atrim=${interval||'duration='+dec(total)},asetpts=PTS-STARTPTS[mix]`)
   }
   if(args.join(' ').length>28000)throw Error('Too many long file paths for a Windows command. Export a shorter sequence first.')
   const encoding=gif?['-loop','0']:['-map','[mix]','-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
-  return {args,filters:nodes.join(';\n'),encoding,w,h,fps,total}
+  return {args,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
 }
 async function render(p,assets,pictures,mode,dest,signal,progress){
   const work=await f.mkdtemp(path.join(require('node:os').tmpdir(),'noway-edit-'))

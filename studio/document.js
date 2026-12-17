@@ -77,7 +77,7 @@ function decode(text){
   const p=doc?.project
   const legacy=doc?.format===undefined&&p?.version===1
   if(!legacy){
-    if(doc?.format!==2||p?.version!==2)throw Error('Unsupported Studio version. Open in a compatible version. The file was left unchanged.')
+    if(doc?.format!==2||!(p?.version===2||p?.version===3&&p.edit))throw Error('Unsupported Studio version. Open in a compatible version. The file was left unchanged.')
     const {checksum,...body}=doc
     if(digest(JSON.stringify(body))!==checksum)throw Error('Project checksum failed. Open a verified copy from Projects.')
     if(!uuid.test(doc.id)||!uuid.test(doc.revision)||!(doc.parent===null||uuid.test(doc.parent))||
@@ -108,7 +108,11 @@ async function read(file){
 }
 function mergeRows(before,after){
   const byId=new Map((before||[]).map(row=>[row.id,row]))
-  return after.map(row=>({...byId.get(row.id),...row}))
+  return after.map(row=>{
+    const merged={...byId.get(row.id),...row}
+    if(row.asset!==undefined)for(const k of ['reverse','stabilize','freeze','track','off'])if(!(k in row))delete merged[k]
+    return merged
+  })
 }
 function encode({base,id,kind='project'},project,assets){
   if(project.version!==1)throw Error('Unsupported editor version.')
@@ -120,7 +124,7 @@ function encode({base,id,kind='project'},project,assets){
   })
   const {checksum,...other}=base||{}
   const body={...other,format:2,id,kind,revision:randomUUID(),parent:base?.format===2&&base.id===id?base.revision:null,
-    savedAt:Date.now(),project:{...previous,...p,library:p.library,version:2,clips:mergeRows(previous?.clips,p.clips),layers:mergeRows(previous?.layers,p.layers)},
+    savedAt:Date.now(),project:{...previous,...p,library:p.library,edit:p.edit,version:p.edit?3:2,clips:mergeRows(previous?.clips,p.clips),layers:mergeRows(previous?.layers,p.layers)},
     media:mergeRows(base?.media,rows)}
   const text=JSON.stringify({...body,checksum:digest(JSON.stringify(body))})
   return {text,doc:decode(text),stamp:digest(text)}

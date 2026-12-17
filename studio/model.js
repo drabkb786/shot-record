@@ -44,18 +44,25 @@ const Studio = (() => {
   }
   function clip(a,c={}) {
     if (!a || a.type==='audio') throw Error('A video or image is missing.')
-    const max=a.type==='image'?3600:a.duration
+    const held=Number.isFinite(c.freeze)&&a.type==='video'
+    const max=held||a.type==='image'?3600:a.duration
     const begin=val(c.in,0,0,Math.max(0,max-.04))
     return {id:c.id||id(),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
       transition:pick(c.transition,transitions),blend:val(c.blend,.5,.15,3),audioFx:pick(c.audioFx,audioFx),
-      speed:pick(c.speed,speed),volume:val(c.volume,1,0,2),fade:val(c.fade,0,0,4),
+      ...(held?{freeze:clamp(c.freeze,0,Math.max(0,a.duration-.04))}:{}),
+      ...(c.reverse&&!held&&a.type==='video'?{reverse:true}:{}),
+      ...(c.stabilize&&!held&&a.type==='video'?{stabilize:true}:{}),
+      speed:val(c.speed,1,.25,4),volume:val(c.volume,1,0,2),fade:val(c.fade,0,0,4),
       fit:pick(c.fit,['Fit','Fill']),look:pick(c.look,filters),flip:!!c.flip,rotate:pick(c.rotate,[0,90,180,270]),
       zoom:val(c.zoom,1,1,4),fx:val(c.fx,.5,0,1),fy:val(c.fy,.5,0,1),
       light:val(c.light,1,.25,2),contrast:val(c.contrast,1,.25,2),sat:val(c.sat,1,0,2)}
   }
   function layer(type,start,opts={}) {
-    if (!['title','caption','music','pip','blur','cover','zoom'].includes(type)) throw Error('Unsupported layer')
+    if (!['title','caption','music','pip','blur','cover','zoom','adjust'].includes(type)) throw Error('Unsupported layer')
     return {id:opts.id||id(),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
+      ...(type==='adjust'?{light:val(opts.light,1,.25,2),contrast:val(opts.contrast,1,.25,2),sat:val(opts.sat,1,0,2)}:{}),
+      ...(type==='pip'&&opts.off?{off:true}:{}),
+      ...(typeof opts.track==='string'&&(type==='music'?/^A[1-9]$/.test(opts.track):type==='pip'&&/^V[2-9]$/.test(opts.track))?{track:opts.track}:{}),
       asset:['music','pip'].includes(type)?opts.asset:null,offset:val(opts.offset,0,0,86400),
       text:String(opts.text??'Your title').slice(0,640),color:color(opts.color,type==='cover'?'#161728':'#ffffff'),
       x:val(opts.x,type==='pip'?.84:.5,0,1),y:val(opts.y,type==='pip'||type==='caption'?.82:.5,0,1),
@@ -149,7 +156,10 @@ const Studio = (() => {
       if(len<.04)continue
       const options={asset:a.id,len,offset,volume:music?1:0,fade:0}
       if(t.role==='second')Object.assign(options,{x:.22,y:.24,w:.38,h:.25})
-      project.layers.push(layer(music?'music':'pip',start+delay,options))
+      const l=layer(music?'music':'pip',start+delay,options)
+      const track=timeline.free(project,l)
+      if(track!==timeline.lane(l))l.track=track
+      project.layers.push(l)
     }
     return {start,id:source.id}
   }
@@ -181,17 +191,21 @@ const Studio = (() => {
       if(typeof row.id!=='string'||!/^[a-z0-9-]{1,64}$/i.test(row.id)||ids.has(row.id))throw Error('Invalid timeline item')
       ids.add(row.id)
     }
+    if(raw.edit||p.clips.some(c=>c.reverse||c.freeze!=null||c.stabilize||!speed.includes(c.speed))||
+      p.layers.some(l=>l.track||l.off||l.type==='adjust'))p.edit=timeline.clean(raw.edit||{tracks:{},groups:[]},p)
     if(duration(p)>86400)throw Error('A timeline can be up to 24 hours.')
     return p
   }
   function split(p,t) {
     const part=at(p,t)
     if(!part||t-part.start<.1||part.end-t<.1)throw Error('Move the playhead inside a clip to split it.')
-    const c=part.c,pos=c.in+(t-part.start)*c.speed
+    const c=part.c,pos=c.reverse?c.out-(t-part.start)*c.speed:c.in+(t-part.start)*c.speed
     const next=sequence(p)[part.i+1]
     if(t-part.start<2*part.blend||part.end-t<2*(next?.blend||0))throw Error('Split farther away from the transition or shorten it first.')
     const right={...c,id:id(),in:pos,transition:'Cut'}
-    c.out=pos
+    if(c.reverse){right.in=c.in;right.out=pos;c.in=pos}
+    else c.out=pos
+    timeline.inherit(p,c.id,right.id)
     p.clips.splice(p.clips.indexOf(c)+1,0,right)
     return right.id
   }
@@ -218,6 +232,7 @@ const Studio = (() => {
     return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
-  return {takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  const timeline=(typeof module!=='undefined'?require('./timeline'):createTimeline)({id,clamp,duration,at,sequence,layer,span,split})
+  return {timeline,takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio
