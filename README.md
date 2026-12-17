@@ -6,11 +6,11 @@ Record a screen, window or selected area, then cut a tutorial, add narration and
 
 **[Studio 2.0 roadmap · 15 phases](ROADMAP.md)** tracks the next Windows-first release. Recording, editing, effects, audio and rendering come before the full interface redesign in Phase 13.
 
-**[Studio 2.0 Alpha 3 · Windows test installer](https://github.com/drabkb786/shot-record/actions/runs/50004727160/artifacts/17093171175)** · [Media library and proxy editing](docs/studio/phase-03/README.md) · [Test results](docs/studio/phase-03/TESTS.md) · [Projects and recovery](docs/studio/phase-02/README.md)
+**[Studio 2.0 Alpha 4 · Windows test installer](https://github.com/drabkb786/shot-record/actions/runs/50011572095/artifacts/17095378194)** · [Advanced recorder](docs/studio/phase-04/README.md) · [Test results](docs/studio/phase-04/TESTS.md) · [Media library](docs/studio/phase-03/README.md) · [Projects and recovery](docs/studio/phase-02/README.md)
 
-Import a folder of clips, photos and music, search by name or codec, mark favorites and reconnect moved files in one pass. Edit with small playback copies and export from the verified originals.
+Record two displays or windows together, keep microphone and PC audio on separate tracks, save a replay without stopping, and mark up a tutorial while recording. Use **Recording options** for profiles, scheduling and timers. Run **Test setup** on your own hardware before choosing a high frame rate.
 
-This unsigned test build upgrades the per-user installation. Sign in to GitHub, extract the Actions ZIP and run `NowayShot-Studio-2.0.0-alpha.3-Setup-x64.exe`. Actions downloads expire. The public beta still has a [500-file reopening limit](docs/studio/phase-01/TESTS.md). For a larger project, keep the original media, open the beta project in Alpha 3 and save a separate copy. The beta cannot read new-format projects.
+This unsigned test build upgrades the per-user installation. Sign in to GitHub, extract the Actions ZIP and run `NowayShot-Studio-2.0.0-alpha.4-Setup-x64.exe`. Actions downloads expire. The public beta still has a [500-file reopening limit](docs/studio/phase-01/TESTS.md). For a larger project, keep the original media, open the beta project in Alpha 4 and save a separate copy. The beta cannot read new-format projects.
 
 **Windows 1.0.0 Beta 1** is an unsigned preview for 64-bit Windows 10 version 1903 or later and Windows 11. The recorder uses .NET Framework 4.8 and Media Foundation. N editions may need the Media Feature Pack. Windows may show an unknown publisher warning. Keep a backup of important projects.
 

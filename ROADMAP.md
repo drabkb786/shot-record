@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 3 of 15 phases complete**
+**Approved 15 December 2026 · Windows PC first · 3 of 15 phases complete · Phase 04 implemented, physical device checks pending**
 
-**Next up** · Phase 04 · Advanced screen recording. Start with multi-monitor capture, separate recording tracks, replay and recording safety.
+**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. Phase 05 covers the professional timeline.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -41,6 +41,10 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
   Target 4K and 60/120 fps where hardware permits. Add game, multi-monitor and multi-source capture, scheduled sessions, replay buffer, profiles, timer, automatic file splitting and low-space protection. Separate microphone, system sound and webcam tracks. Include live annotation, spotlight, click and keystroke display, zoom, webcam backgrounds, floating controls, mute shortcuts and scrolling screenshots.
 
   **Completion check** — Test start, pause, resume, stop, replay and recovery on Windows. Measure frame drops and track synchronization with real devices. Document the tested resolutions and rates. Keep input capture opt-in and exclude sensitive typing from demonstrations.
+
+  **Implementation** — [Recording guide](docs/studio/phase-04/README.md) · [Measurements and remaining checks](docs/studio/phase-04/TESTS.md) · [Native engine](https://github.com/drabkb786/shot-record/commit/baafe23c199921e6c6322079e2cb9b3e7ca4fb4d) · [Recorder and Studio](https://github.com/drabkb786/shot-record/commit/9943f349ec5e81e996e4d419214bde6577104429) · [Tested revision](https://github.com/drabkb786/shot-record/commit/e227b2d2dca921117028518523963570d2607a71) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50011572095)
+
+  **Remaining verification** — Measure frame cadence, track onset and drift on physical Windows hardware with a real microphone, loopback endpoint, webcam and two displays. Confirm practical limits with a 4K source and a high-refresh-rate game. Keep this checkbox open until those results are recorded.
 
 - [ ] **05 · Professional timeline and editing** — Critical
 

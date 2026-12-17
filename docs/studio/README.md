@@ -1,6 +1,6 @@
 # Noway Shot Studio 1.0.0 Beta 1
 
-This guide describes the public beta. For Studio 2.0 Alpha 3, see [media management and proxy editing](phase-03/README.md) and [projects and recovery](phase-02/README.md).
+This guide describes the public beta. For Studio 2.0 Alpha 4, see [advanced screen recording](phase-04/README.md), [media management and proxy editing](phase-03/README.md) and [projects and recovery](phase-02/README.md).
 
 ## Install and start
 
