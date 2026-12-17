@@ -27,6 +27,8 @@ namespace NowayShot
 
         private void SamplePointer(object sender, EventArgs e)
         {
+            SendPointer();
+            if (TrackCursor.IsChecked!=true) return;
             var source = CurrentTarget;
             if (source == null || !elapsed.IsRunning || session == null || session.Paused || session.Stopping ||
                 captured == null || captured.Points.Count >= 1000000) return;

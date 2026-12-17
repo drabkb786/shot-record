@@ -43,7 +43,6 @@ namespace NowayShot
                 if (Directory.Exists(dir))
                 {
                     studioSession = dir;
-                    CameraCorner.Items.Add(new ComboBoxItem { Content = "Separate track" });
                     CameraCorner.SelectedIndex = 4;
                     StudioHint.Visibility = Visibility.Visible;
                     Countdown.IsChecked = true;
@@ -89,6 +88,9 @@ namespace NowayShot
         {
             if (msg == 0x0312 && IsEnabled && IsVisible && IsWindowEnabled(hwnd) && !busy)
             {
+                if (w.ToInt32() == MicId) ToggleSound(true);
+                if (w.ToInt32() == PcId) ToggleSound(false);
+                if (w.ToInt32() == ReplayId) SaveReplay();
                 if (w.ToInt32() == ToggleId && Record.IsEnabled) RecordClicked(this, null);
                 if (w.ToInt32() == PauseId && Pause.IsEnabled) PauseClicked(this, null);
                 handled = true;
@@ -101,7 +103,7 @@ namespace NowayShot
             StopPreview();
             selectedArea = null;
             var previous = Targets.SelectedItem as CaptureTarget;
-            var sources = CaptureTarget.List(WindowMode.IsChecked == true);
+            var sources = CaptureTarget.List(WindowMode.IsChecked == true || GameMode.IsChecked == true);
             Targets.ItemsSource = sources;
             Targets.SelectedItem = sources.FirstOrDefault(t => t.Handle == previous?.Handle && t.Title == previous?.Title)
                                       ?? sources.FirstOrDefault();
@@ -111,7 +113,17 @@ namespace NowayShot
 
         private void SourceChanged(object sender, RoutedEventArgs e)
         {
-            if (IsLoaded) RefreshTargets();
+            if (!IsLoaded) return;
+            RefreshTargets();
+            if (GameMode.IsChecked==true)
+            {
+                Targets.SelectedIndex=-1;
+                Rate.SelectedIndex=2;
+                plan.Replay=30;
+                MinimizeOnStart.IsChecked=true;
+                Hint.Text="Choose a visible windowed or borderless game · 60 fps target · 30s replay";
+            }
+            DescribePlan();
         }
 
         private void Selection(object sender, SelectionChangedEventArgs e)
@@ -156,7 +168,9 @@ namespace NowayShot
             if (current == null) return;
             var time = elapsed.Elapsed;
             Clock.Text = $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
-            if (current.Started && !current.Stopping && ++diskInterval % 25 == 0 &&
+            if (counter!=null) counter.Text=Clock.Text;
+            if (current.Started && !current.Stopping && plan.Due(time)) Stop();
+            if (current.Started && !current.Stopping && ++diskInterval % 5 == 0 &&
                 Storage.Check(folder) == SpaceStatus.Blocked)
             {
                 lowSpace = true;
@@ -167,7 +181,7 @@ namespace NowayShot
         private void SetUI(string state, bool active, bool saving = false)
         {
             Status.Text = state;
-            Settings.IsEnabled = !active;
+            Advanced.IsEnabled=ScrollShot.IsEnabled=Settings.IsEnabled = !active;
             Settings.Opacity = active ? .66 : 1;
             Record.IsEnabled = !saving && (active || CurrentTarget != null);
             LibraryButtons.IsEnabled = Recent.IsEnabled = ChooseButton.IsEnabled = !active;
@@ -178,6 +192,8 @@ namespace NowayShot
             Pause.IsEnabled = active && !saving && !pendingPause && session?.Started == true;
             bool paused = session?.Paused == true;
             Pause.Content = paused ? "Resume" : "Pause";
+            if (barPause!=null) { barPause.Content=Pause.Content; barPause.IsEnabled=Pause.IsEnabled; }
+            if (!active) DescribePlan();
             Signal.Fill = paused ? Brushes.Gold : active ? Brushes.Salmon : Brushes.Turquoise;
             Title = active ? state + "  ·  Noway Shot" : "Noway Shot";
             Hint.Text = shortcuts;
@@ -188,6 +204,8 @@ namespace NowayShot
             if (session == null) return;
             if (kind == "recording-stopped")
             {
+                secondary?.Stop();
+                EndControls();
                 elapsed.Stop();
                 SetUI("CHECKING VIDEO", true, true);
                 return;
@@ -196,10 +214,17 @@ namespace NowayShot
             pendingPause = false;
             if (session.Paused) elapsed.Stop(); else elapsed.Start();
             SetUI(session.Paused ? "PAUSED" : "RECORDING", true);
+            lastPacket=null;
+            if (kind=="recording-started")
+            {
+                Hint.Text=$"{session.Width} × {session.Height}  ·  {plan.Rate} fps target  ·  "+shortcuts;
+                ShowControls();
+            }
         }
 
         private async void RecordClicked(object sender, RoutedEventArgs e)
         {
+            if (dividing!=null) { dividing.Cancel(); return; }
             if (counting) { counting = false; Record.IsEnabled = false; return; }
             if (!Record.IsEnabled) return;
             if (session != null) { Stop(); return; }
@@ -209,41 +234,49 @@ namespace NowayShot
             if (Storage.Check(folder) == SpaceStatus.Warn &&
                 MessageBox.Show(this, "Less than 2 GB free. Record here anyway?", "Low disk space",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            if (Countdown.IsChecked == true)
+            plan.Rate=fps;
+            if (plan.Second!=null && (RecordingOptions.Same(target,plan.Second) || !plan.Second.Available()))
             {
-                counting = true;
-                Settings.IsEnabled = ChooseButton.IsEnabled = LibraryButtons.IsEnabled = Recent.IsEnabled = PreviewButton.IsEnabled = false;
-                RecordText.Text = "Cancel countdown";
-                for (int step = 3; step > 0 && counting; step--)
-                {
-                    Clock.Text = "00:00:0" + step;
-                    Status.Text = "GET READY";
-                    await System.Threading.Tasks.Task.Delay(1000);
-                }
-                bool cancelled = !counting;
-                counting = false;
-                SetUI("READY", false);
-                Clock.Text = "00:00:00";
-                if (cancelled || !IsLoaded) return;
+                Report("Choose a different, available second source in Recording options.");
+                return;
+            }
+            if (!await WaitForStart()) return;
+            if (!target.Available() || plan.Second?.Available()==false || Storage.Check(folder)==SpaceStatus.Blocked)
+            {
+                Report("Check both sources and free disk space before starting.");
+                return;
             }
             lowSpace = pendingPause = false;
             diskInterval = 0;
             if (MinimizeOnStart.IsChecked == true) WindowState = WindowState.Minimized;
             session = new Recorder();
             session.Changed += SessionChanged;
+            session.Message=message=>Hint.Text=message;
             elapsed.Reset();
             Clock.Text = "00:00:00";
             SetUI("STARTING", true);
             timer.Start();
             captured = new Effects();
             held = true;
-            if (TrackCursor.IsChecked == true) pointerTimer.Start();
+            if (TrackCursor.IsChecked == true || plan.Keys || plan.Pointer) pointerTimer.Start();
             string state = "READY", error = null, warning = null;
             try
             {
+                if (plan.Second!=null)
+                {
+                    secondary=new Recorder();
+                    otherRun=OtherSource(plan.Second,fps);
+                }
                 lastVideo = await session.Run(target, folder, fps, Microphone.IsChecked == true,
                     Sound.IsChecked == true, CursorToggle.IsChecked == true, Device(MicDevice), Device(OutputDevice),
-                    Camera.IsChecked == true ? CameraCorner.SelectedIndex : -1);
+                    Camera.IsChecked == true ? CameraCorner.SelectedIndex : -1,plan:plan);
+                secondary?.Stop();
+                string extra=null;
+                if (otherRun!=null)
+                {
+                    try { extra=await otherRun; }
+                    catch(Exception ex) { error="Second source stopped. "+ex.Message; }
+                }
                 state = "SAVED";
                 warning = session.Stats?.Warning(Microphone.IsChecked == true, Sound.IsChecked == true,
                     Camera.IsChecked == true, elapsed.ElapsedMilliseconds);
@@ -258,12 +291,35 @@ namespace NowayShot
                     await System.Threading.Tasks.Task.Run(project.Save);
                 }
                 catch (Exception ex) { error = "Video saved. Could not save its project. " + ex.Message; }
+                int expected=plan.Stems ? (Microphone.IsChecked==true ? 1:0)+(Sound.IsChecked==true ? 1:0) : 0;
+                warning=string.Join(" · ",new[]{session.TrackError,session.CameraError,warning,error}.Where(v=>!string.IsNullOrEmpty(v)));
+                var take=Take.Build(session,lastVideo,fps,secondary,extra,expected,warning);
+                var note=Path.ChangeExtension(lastVideo,".take.json");
+                try { take.Save(note); }
+                catch(Exception ex) { error="Video saved. Could not save timing report. "+ex.Message; }
+                if (plan.PartSeconds>0 && !lowSpace)
+                {
+                    using (dividing=new System.Threading.CancellationTokenSource())
+                    {
+                        try
+                        {
+                            RecordText.Text="Cancel split";
+                            Record.IsEnabled=true;
+                            await plan.Split(lastVideo,dividing.Token,n=>Status.Text="CREATING PART "+n);
+                        }
+                        catch(OperationCanceledException) { warning="Splitting cancelled. Original kept."; }
+                        catch(Exception ex) { error="Original saved. "+ex.Message; }
+                    }
+                    dividing=null;
+                }
+                if (string.IsNullOrEmpty(warning))
+                    warning=$"{take.width} × {take.height}  ·  {take.frames} frames  ·  {take.missedSlots} estimated missed slots";
                 if (inStudio)
                 {
                     try
                     {
                         File.WriteAllLines(Path.Combine(studioSession, "take.txt"),
-                            new[] { lastVideo, session.CameraFile ?? "", session.CameraError ?? warning ?? "" });
+                            new[] { lastVideo, session.CameraFile ?? "", take.warning?.Replace("\n"," ").Replace("\r"," ") ?? "" });
                         closeAfter = true;
                     }
                     catch (IOException ex) { error = "Recording saved. Import it from your folder. " + ex.Message; }
@@ -283,6 +339,15 @@ namespace NowayShot
             {
                 elapsed.Stop();
                 timer.Stop();
+                EndControls();
+                secondary?.Stop();
+                if (otherRun!=null && state!="SAVED")
+                {
+                    try { var other=await otherRun; error=(error??"")+" Second recording saved at "+other; }
+                    catch (Exception ex) { if (error==null) error=ex.Message; }
+                }
+                otherRun=null;
+                secondary=null;
                 pointerTimer.Stop();
                 captured = null;
                 bool sourceEnded = session.SourceEnded;
@@ -307,6 +372,8 @@ namespace NowayShot
         {
             if (session == null || session.Stopping) return;
             elapsed.Stop();
+            EndControls();
+            secondary?.Stop();
             session.Stop();
             SetUI("SAVING", true, true);
         }
@@ -316,6 +383,8 @@ namespace NowayShot
             if (session == null || !Pause.IsEnabled || pendingPause) return;
             pendingPause = true;
             Pause.IsEnabled = false;
+            if (barPause!=null) barPause.IsEnabled=false;
+            secondary?.Send(session.Paused ? "resume" : "pause");
             session.TogglePause();
         }
 
@@ -323,6 +392,7 @@ namespace NowayShot
         {
             StopPreview();
             counting = false;
+            dividing?.Cancel();
             if (restoring != null) { restoring.Cancel(); e.Cancel = true; closeAfter = true; return; }
             if (session == null) return;
             e.Cancel = true;
@@ -360,7 +430,7 @@ namespace NowayShot
             {
                 Owner = this, Title = "About Noway Shot", Width = 510, Height = 440,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { Text = "Noway Shot Studio 1.0.0 Beta 1  •  Windows x64\n\n" + Engine.Notices(),
+                Content = new TextBox { Text = "Noway Shot Studio 2.0.0 Alpha 4  •  Windows x64\n\n" + Engine.Notices(),
                     IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(18),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             }.ShowDialog();

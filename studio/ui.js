@@ -229,8 +229,9 @@ function appendAssets(result,fromRecorder=false,binOnly=false){
     notice('Imported '+added.length+' files · '+groups.size+' project folders')
   }else if(fromRecorder&&result.items[0]){
     change(()=>{
-      addAsset(result.items[0])
-      if(result.items[1])addAsset(result.items[1],'pip')
+      const take=S.appendTake(project,result.items,result.tracks)
+      time=take.start
+      selected=take.id
     })
   }else if(first&&result.items.some(a=>a.type!=='audio')){
     change(()=>{

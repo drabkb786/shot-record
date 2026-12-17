@@ -138,7 +138,16 @@ async function openRecorder(){
     const note=path.join(dir,'take.txt')
     if(!fs.existsSync(note))return null
     const [screen,webcam,warning]=(await read(note)).split(/\r?\n/)
-    const result=await loadMedia([screen,...webcam?[webcam]:[]])
+    let tracks=[{role:'screen',name:path.basename(screen),offsetMs:0}]
+    if(webcam)tracks.push({role:'camera',name:path.basename(webcam),offsetMs:0})
+    const manifest=screen.replace(/\.mp4$/i,'.take.json')
+    if(fs.existsSync(manifest)){
+      const metadata=JSON.parse(await read(manifest,32768))
+      tracks=S.takeTracks(metadata,path.basename(screen))
+    }
+    const result=await loadMedia(tracks.map(t=>path.join(path.dirname(screen),t.name)))
+    if(!result.items.some(a=>a.name===tracks[0].name))throw Error('Screen recording unavailable. Open the saved file from the recorder folder.')
+    result.tracks=tracks
     if(warning)result.warnings.push(warning)
     return result
   }finally{

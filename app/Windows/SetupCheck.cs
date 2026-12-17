@@ -9,6 +9,7 @@ namespace NowayShot
     internal sealed class CaptureStats
     {
         public int MicPeak, PcPeak;
+        public long FirstVideoMs, LastVideoMs, Frames, Updates, AudioMs, CameraOffsetMs;
         public long MicMs, PcMs, CameraUpdates, LastCameraMs;
 
         public static CaptureStats From(Dictionary<string,object> values)
@@ -19,7 +20,9 @@ namespace NowayShot
             {
                 MicPeak = (int)Read("micPeak"), PcPeak = (int)Read("pcPeak"),
                 MicMs = Read("micMs"), PcMs = Read("pcMs"), CameraUpdates = Read("cameraUpdates"),
-                LastCameraMs = Read("lastCameraMs")
+                FirstVideoMs=Read("firstVideoMs"), LastVideoMs=Read("lastVideoMs"),
+                Frames=Read("videoFrames"), Updates=Read("sourceFrames"), AudioMs=Read("audioMs"),
+                CameraOffsetMs=Read("cameraOffsetMs"), LastCameraMs = Read("lastCameraMs")
             };
         }
 

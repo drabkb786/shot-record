@@ -65,6 +65,10 @@
                         </Grid>
                     </Border>
                     <StackPanel Grid.Row="1" Margin="0,14,0,1">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button x:Name="ScrollShot" Content="Scroll shot" Click="StartScroll" DockPanel.Dock="Right" Margin="7,0,0,0" ToolTip="Stitch overlapping captures of a selected area"/>
+                            <Button x:Name="Advanced" Content="Recording options" Background="#E8E7FF" Foreground="#453CA9" Click="EditPlan"/>
+                        </DockPanel>
                         <DockPanel>
                             <Button x:Name="Pause" DockPanel.Dock="Right" Visibility="Collapsed" Content="Pause" Width="94" Margin="9,0,0,0" Background="#E1E4F6" Click="PauseClicked"/>
                             <Button x:Name="Record" Background="#D93550" Foreground="White" Padding="8,14" Click="RecordClicked" AutomationProperties.Name="Start or stop recording">
@@ -82,9 +86,10 @@
                     <StackPanel x:Name="Settings">
                         <TextBlock Text="Capture source" FontSize="16" FontWeight="SemiBold"/>
                         <Border Background="#EEF0F7" Padding="3" CornerRadius="10" Margin="0,11,0,10">
-                            <UniformGrid Columns="3">
+                            <UniformGrid Columns="4">
                                 <RadioButton x:Name="Display" Content="Screen" IsChecked="True" Checked="SourceChanged"/>
                                 <RadioButton x:Name="WindowMode" Content="Window" Checked="SourceChanged"/>
+                                <RadioButton x:Name="GameMode" Content="Game" Checked="SourceChanged" ToolTip="Select a visible game window. Use borderless or windowed mode."/>
                                 <RadioButton x:Name="AreaMode" Content="Area" Checked="SourceChanged"/>
                             </UniformGrid>
                         </Border>
@@ -100,6 +105,7 @@
                                 <ComboBoxItem Content="15 fps" Tag="15"/>
                                 <ComboBoxItem Content="30 fps" Tag="30"/>
                                 <ComboBoxItem Content="60 fps" Tag="60"/>
+                                <ComboBoxItem Content="120 fps" Tag="120"/>
                             </ComboBox>
                             <CheckBox x:Name="CursorToggle" Content="Show cursor" IsChecked="True" Click="ChangeCursor"/>
                         </DockPanel>
@@ -114,6 +120,7 @@
                             <ComboBox x:Name="CameraCorner" DockPanel.Dock="Right" Width="143" SelectedIndex="0" IsEnabled="{Binding IsChecked, ElementName=Camera}" AutomationProperties.Name="Webcam corner">
                                 <ComboBoxItem Content="Bottom right"/><ComboBoxItem Content="Bottom left"/>
                                 <ComboBoxItem Content="Top right"/><ComboBoxItem Content="Top left"/>
+                                <ComboBoxItem Content="Separate track"/>
                             </ComboBox>
                             <CheckBox x:Name="Camera" Content="Webcam" ToolTip="Include the default camera in the original recording."/>
                         </DockPanel>

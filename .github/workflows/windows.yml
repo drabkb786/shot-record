@@ -28,7 +28,7 @@ jobs:
       - name: Build capture engine
         run: cmake --build build/native --config Release --parallel 4
       - name: Test capture engine
-        run: ctest --test-dir build/native -C Release --output-on-failure
+        run: ctest --test-dir build/native -C Release --verbose --output-on-failure
       - name: Reject incomplete or unavailable signing identities
         run: |
           $cases = @(
@@ -97,7 +97,7 @@ jobs:
           if ((Get-Item "$target\NowayShot.exe").VersionInfo.FileVersion -ne "1.0.0.0") { throw "Version mismatch" }
           if ((Get-Content "$target\Upgrade.nowayshot") -ne "retain") { throw "Existing project lost" }
           if ((Get-FileHash "$target\NOTICE.txt").Hash -ne (Get-FileHash "NOTICE.txt").Hash) { throw "License notice mismatch" }
-          if ((Get-Content "$target\resources\app\package.json" -Raw | ConvertFrom-Json).version -ne "2.0.0-alpha.3") { throw "Studio version mismatch" }
+          if ((Get-Content "$target\resources\app\package.json" -Raw | ConvertFrom-Json).version -ne "2.0.0-alpha.4") { throw "Studio version mismatch" }
           Write-Host "PASS Upgrade from 1.0.0 beta, project retention and notices"
           $installed = (Get-FileHash "$target\NowayShot.exe").Hash
           if ($installed -ne (Get-FileHash ".\build\package\NowayShot.exe").Hash) { throw "Installed file mismatch" }
@@ -121,6 +121,8 @@ jobs:
           path: |
             ${{ runner.temp }}/NowayUI/*.png
             !${{ runner.temp }}/NowayUI/Take.png
+            build/package/NowayShot.png
+            build/package/RecordingOptions.png
           if-no-files-found: ignore
       - name: Transfer portable fixture
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -132,7 +134,7 @@ jobs:
       - name: Collect tested setup, preview and corresponding source
         run: |
           New-Item -ItemType Directory release | Out-Null
-          Copy-Item build/package/NowayShot-Setup-x64.exe release/NowayShot-Studio-2.0.0-alpha.3-Setup-x64.exe
+          Copy-Item build/package/NowayShot-Setup-x64.exe release/NowayShot-Studio-2.0.0-alpha.4-Setup-x64.exe
           Copy-Item build/media/NowayShot-Media-Source.tar.gz release/
           Copy-Item "$env:RUNNER_TEMP\NowayUI\Editor.png" release/Studio-Editor.png
           Copy-Item "$env:RUNNER_TEMP\NowayUI\Welcome.png" release/Studio-Welcome.png

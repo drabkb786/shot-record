@@ -22,7 +22,7 @@ namespace NowayShot
 
         private void UpdateTarget()
         {
-            if (Record == null || AreaButton == null || session != null) return;
+            if (Record == null || AreaButton == null || session != null || counting) return;
             bool area = AreaMode.IsChecked == true;
             AreaButton.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
             AreaButton.IsEnabled = Targets.SelectedItem != null;
@@ -186,7 +186,7 @@ namespace NowayShot
             if (dialog.ShowDialog(this) != true) return;
             busy = true;
             restoring = new CancellationTokenSource();
-            Settings.IsEnabled = Record.IsEnabled = PreviewButton.IsEnabled = false;
+            Settings.IsEnabled = Advanced.IsEnabled = ScrollShot.IsEnabled = Record.IsEnabled = PreviewButton.IsEnabled = false;
             ChooseButton.IsEnabled = Recent.IsEnabled = LibraryButtons.IsEnabled = false;
             Status.Text = "RECOVERING";
             try
@@ -205,7 +205,7 @@ namespace NowayShot
                 restoring.Dispose();
                 restoring = null;
                 busy = false;
-                Settings.IsEnabled = ChooseButton.IsEnabled = Recent.IsEnabled = LibraryButtons.IsEnabled = true;
+                Settings.IsEnabled = Advanced.IsEnabled = ScrollShot.IsEnabled = ChooseButton.IsEnabled = Recent.IsEnabled = LibraryButtons.IsEnabled = true;
                 Status.Text = "READY";
                 UpdateTarget();
                 if (closeAfter) Close();

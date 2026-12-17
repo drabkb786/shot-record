@@ -59,6 +59,57 @@ static class Program
         File.Delete(recovered);
     }
 
+    private static async Task TestAdvanced(CaptureTarget first,CaptureTarget second,string root,string engine)
+    {
+        var plan=new RecordingPlan { Rate=60,Replay=5,Pointer=true,Keys=true,Second=second,StopSeconds=5,PartSeconds=2,Start=DateTime.Now.AddHours(1) };
+        var file=Path.Combine(root,"Session.nprofile");
+        plan.Save(file);
+        var copy=RecordingPlan.Load(file);
+        Check(!copy.Keys && !copy.Pointer && copy.Start==null && copy.Second==null && copy.Replay==5 &&
+            !copy.Due(TimeSpan.FromSeconds(4.99)) && copy.Due(TimeSpan.FromSeconds(5)), "Profile permissions excluded and active timer boundary");
+        var main=new Recorder();
+        var aux=new Recorder();
+        main.Message=Console.WriteLine;
+        var capture=main.Run(first,root,60,false,false,true,plan:plan);
+        var extra=aux.Run(second,root,120,false,false,false);
+        try
+        {
+            await Task.WhenAll(Until(()=>main.Started,capture),Until(()=>aux.Started,extra));
+            main.Send("pointer 5000 5000 11 3 1");
+            await Task.Delay(650);
+            main.Send("pointer 8000 6500 8 1 0");
+            main.TogglePause(); aux.TogglePause();
+            await Task.WhenAll(Until(()=>main.Paused,capture),Until(()=>aux.Paused,extra));
+            await Task.Delay(350);
+            main.TogglePause(); aux.TogglePause();
+            await Task.WhenAll(Until(()=>!main.Paused,capture),Until(()=>!aux.Paused,extra));
+            main.Send("clear");
+            await Task.Delay(4800);
+            main.Send("replay");
+            await Until(()=>main.Replays==1,capture);
+            Check(!capture.IsCompleted,"Replay saved while master is still recording");
+            main.Stop(); aux.Stop();
+            await Task.WhenAll(capture,extra);
+            string screen=await capture, other=await extra;
+            var report=Take.Build(main,screen,60,aux,other,0,null);
+            report.Save(Path.ChangeExtension(screen,".take.json"));
+            Check(report.tracks.Count==2 && main.Clock>0 && aux.Clock>0 && report.frames>0 && report.width>0,"Concurrent display and window creation with QPC offsets");
+            foreach(var item in new[]{report,Take.Build(aux,other,120,null,null,0,null)})
+                Console.WriteLine($"Capture {item.width}x{item.height} target={item.fps} frames={item.frames} span={item.videoMs}ms missed={item.missedSlots} updates={item.sourceUpdates}");
+            Console.WriteLine("Second track offset ms "+report.tracks[1].offsetMs);
+            var clip=Directory.GetFiles(root,"* Replay 1.mp4")[0];
+            long ms=await Media.Duration(clip);
+            Check(ms>4000 && ms<=5400,"Rolling 5s replay "+ms+" ms "+await Engine.Verify(engine,clip,true));
+            Console.WriteLine("Main "+await Engine.Verify(engine,screen,true));
+            Console.WriteLine("Second "+await Engine.Verify(engine,other,true));
+            int count=0;
+            await plan.Split(screen,System.Threading.CancellationToken.None,n=>count=n);
+            Check(count>=3 && File.Exists(screen) && Directory.GetFiles(root,"* Part *.mp4").Length==count,"Automatic numbered parts and full source retained");
+            foreach(var path in Directory.GetFiles(root)) File.Delete(path);
+        }
+        finally { main.Stop(); aux.Stop(); }
+    }
+
     private static async Task TestEffects(string folder)
     {
         string tool = Path.GetFullPath(@"build\native\Release\tone_test.exe");
@@ -306,6 +357,10 @@ static class Program
                 File.Delete(third);
             }
             finally { desktop.Stop(); }
+            string advanced=Path.Combine(root,"Advanced");
+            Directory.CreateDirectory(advanced);
+            await TestAdvanced(area,screenArea,advanced,engine);
+            Directory.Delete(advanced);
             await TestInterruption(target, engine, root);
             await TestEffects(root);
             await TestLoss(root,engine);

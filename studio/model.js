@@ -117,6 +117,42 @@ const Studio = (() => {
     else if(view==='all')rows.sort((a,b)=>Number(!!b.offline)-Number(!!a.offline))
     return {rows,hashes,favorites,displays:assets.filter(duplicate).length}
   }
+  function takeTracks(data,screen){
+    const roles=new Set(),names=new Set()
+    if(data.version!==1||!Array.isArray(data.tracks)||data.tracks.length>5||
+      data.tracks[0]?.role!=='screen'||data.tracks[0]?.name!==screen)throw Error('Invalid recording manifest.')
+    return data.tracks.map(({role,name,offsetMs})=>{
+      if(!['screen','camera','second','pc','mic'].includes(role)||roles.has(role)||names.has(name)||
+         typeof name!=='string'||/[\\/:<>"|?*\x00-\x1f]/.test(name)||!name.startsWith('Noway Shot ')||
+         !(['mic','pc'].includes(role)?/\.wav$/i:/\.mp4$/i).test(name)||
+         !Number.isSafeInteger(offsetMs)||Math.abs(offsetMs)>86400000)throw Error('Invalid recording track.')
+      roles.add(role)
+      names.add(name)
+      return {role,name,offsetMs}
+    })
+  }
+  function appendTake(project,items,tracks){
+    const media=t=>items.find(a=>a.name===t.name)
+    const screen=media(tracks[0])
+    const source=clip(screen)
+    if(!project.clips.length&&screen.height>screen.width)project.ratio='9:16'
+    project.clips.push(source)
+    const start=sequence(project).at(-1).start
+    const audio=tracks.filter(t=>t.role==='mic'||t.role==='pc')
+    const isolated=audio.length>0&&audio.every(t=>media(t)?.audio&&media(t).duration+Math.min(0,t.offsetMs/1000)>=.04)
+    if(isolated)source.volume=0
+    for(const t of tracks.slice(1)){
+      const a=media(t),music=audio.includes(t)
+      if(!a||music&&!isolated||!music&&a.type!=='video')continue
+      const delay=Math.max(0,t.offsetMs/1000),offset=Math.max(0,-t.offsetMs/1000)
+      const len=Math.min(a.duration-offset,screen.duration-delay)
+      if(len<.04)continue
+      const options={asset:a.id,len,offset,volume:music?1:0,fade:0}
+      if(t.role==='second')Object.assign(options,{x:.22,y:.24,w:.38,h:.25})
+      project.layers.push(layer(music?'music':'pip',start+delay,options))
+    }
+    return {start,id:source.id}
+  }
   function clean(raw,assets) {
     if(raw?.version!==1 || !Array.isArray(raw.clips)||!Array.isArray(raw.layers)||raw.clips.length>200||raw.layers.length>800)
       throw Error('Invalid Studio project or unsupported version.')
@@ -182,6 +218,6 @@ const Studio = (() => {
     return p.layers.filter(l=>l.type==='caption'||l.type==='title').filter(l=>l.start<duration(p)).sort((a,b)=>a.start-b.start)
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
-  return {libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio

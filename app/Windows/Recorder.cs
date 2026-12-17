@@ -125,7 +125,14 @@ namespace NowayShot
         public string CameraFile { get; private set; }
         public string CameraError { get; private set; }
 
-        private void Send(string command)
+        public Action<string> Message;
+        public long Clock { get; private set; }
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        public string MicFile, PcFile, TrackError;
+        public int Replays { get; private set; }
+
+        internal void Send(string command)
         {
             if (process == null || process.HasExited) return;
             try
@@ -174,7 +181,14 @@ namespace NowayShot
                 {
                     case "capture-stats": Stats = CaptureStats.From(message); continue;
                     case "source-ended": SourceEnded = true; continue;
-                    case "recording-started": Started = true; break;
+                    case "replay-saved": ++Replays; Message?.Invoke("Replay saved · " + Replays); continue;
+                    case "replay-failed": Message?.Invoke("Replay unavailable. Allow more recording time and check space."); continue;
+                    case "recording-started":
+                        if (message.TryGetValue("clock",out object stamp)) Clock=Convert.ToInt64(stamp);
+                        if (message.TryGetValue("width",out object width)) Width=Convert.ToInt32(width);
+                        if (message.TryGetValue("height",out object height)) Height=Convert.ToInt32(height);
+                        Started = true;
+                        break;
                     case "recording-paused": Paused = true; break;
                     case "recording-resumed": Paused = false; break;
                     case "recording-stopped": finalized = true; break;
@@ -192,7 +206,7 @@ namespace NowayShot
                     lastError = line.Substring(6).Trim();
         }
 
-        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1, bool setupTest = false)
+        public async Task<string> Run(CaptureTarget source, string folder, int fps, bool mic, bool sound, bool cursor, string microphone = "", string speaker = "", int camera = -1, bool setupTest = false, RecordingPlan plan = null)
         {
             if (process != null || Partial != null) throw new InvalidOperationException("This session has already been used.");
             Directory.CreateDirectory(folder);
@@ -204,7 +218,8 @@ namespace NowayShot
             string engine = await Task.Run(Engine.Prepare);
             if (stopping) throw new OperationCanceledException();
             string webcam = camera == 4 && !setupTest ? Path.Combine(folder, name + " Camera.partial.mp4") : "";
-            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera == 4 ? 0 : camera, setupTest, webcam);
+            plan?.Validate();
+            string request = source.Request(fps, mic, sound, cursor, microphone, speaker, camera == 4 ? 0 : camera, setupTest, webcam, plan);
             string args = Media.QuoteForCapture(request) + " " + Media.Quote(Partial);
             using (var child = Engine.Start(engine, args))
             {
@@ -253,6 +268,26 @@ namespace NowayShot
                     CameraFile = output;
                 }
                 catch (Exception ex) { CameraError = "Screen video saved. Separate camera could not be verified. " + ex.Message; }
+            }
+            if (plan?.Stems == true)
+            {
+                string Finish(string kind, string suffix)
+                {
+                    try
+                    {
+                        string src = Partial + suffix, dst = Path.Combine(folder,name + " " + kind + ".wav");
+                        if (new FileInfo(src).Length <= 80) throw new IOException("No samples.");
+                        File.Move(src,dst);
+                        return dst;
+                    }
+                    catch (Exception ex)
+                    {
+                        TrackError = "Mixed sound kept. Check " + kind + " file. " + ex.Message;
+                        return null;
+                    }
+                }
+                if (mic) MicFile = Finish("Microphone",".mic.wav");
+                if (sound) PcFile = Finish("System",".pc.wav");
             }
             return final;
         }

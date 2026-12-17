@@ -78,11 +78,37 @@ internal static class Views
                 main.DirectoryLabel.Text = @"Videos\Noway Shot";
                 Require(main.SetupButton.IsEnabled, "Test setup available for a selected display");
                 Snapshot(main, "NowayShot.png");
+                var options=new RecordingOptions(new RecordingPlan { Rate=60,Replay=15,StopSeconds=1800,PartSeconds=300 }) { Owner=main };
+                options.Show();
+                await Task.Delay(200);
+                Require(options.Values(true).Rate==60 && options.Values(true).Replay==15 && options.Values(true).StopSeconds==1800 &&
+                    !options.Values(true).Keys && !options.Values(true).Pointer && options.Values(true).Second==null, "Advanced dialog and input permissions off");
+                Snapshot(options,"RecordingOptions.png");
+                options.Close();
+                main.GameMode.IsChecked=true;
+                Require(!main.Record.IsEnabled && main.Rate.SelectedIndex==2,"Game mode requires explicit window");
                 main.AreaMode.IsChecked = true;
                 Require(!main.Record.IsEnabled && !main.PreviewButton.IsEnabled && !main.SetupButton.IsEnabled && main.AreaButton.IsVisible,
                     "Area mode cannot silently capture a full screen");
                 main.Display.IsChecked = true;
                 Require(main.Record.IsEnabled, "Return to display mode");
+                using(var scroll=new ScrollCanvas())
+                using(var frame=new System.Drawing.Bitmap(160,320))
+                {
+                    var noise=new Random(19);
+                    for (int i=0;i<frame.Height;i++)
+                        for(int j=0;j<frame.Width;j++)
+                            frame.SetPixel(j,i,System.Drawing.Color.FromArgb(noise.Next(255),noise.Next(255),noise.Next(255)));
+                    using(var first=frame.Clone(new System.Drawing.Rectangle(0,0,160,200),frame.PixelFormat))
+                    using(var next=frame.Clone(new System.Drawing.Rectangle(0,120,160,200),frame.PixelFormat))
+                    {
+                        scroll.Append(first);
+                        scroll.Append(next);
+                        bool refused=false;
+                        try { scroll.Append(next); } catch(IOException) { refused=true; }
+                        Require(refused && scroll.Height==320,"Scroll stitch 80px overlap and unchanged page refusal");
+                    }
+                }
                 await SetupTest(main);
                 var editor = new EditorWindow(ShotProject.Open(video)) { Owner = main };
                 editor.Show();
