@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 4 of 15 phases complete · Phase 04 implemented, physical device checks pending**
+**Approved 15 December 2026 · Windows PC first · 5 of 15 phases complete · Phase 04 implemented, physical device checks pending**
 
-**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. Phase 06 covers animation, masks and compositing.
+**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. The [Phase 06 motion workflow](docs/studio/phase-06/README.md) passed the controlled background replacement, tracking and export checks. Phase 07 covers color grading.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -54,11 +54,15 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
   **Verified** — [Editing guide](docs/studio/phase-05/README.md) · [Tests and measurements](docs/studio/phase-05/TESTS.md) · [Timeline and render engine](https://github.com/drabkb786/shot-record/commit/6480a93139b57188b7e5f2683cc6077e973ce01f) · [Editor controls](https://github.com/drabkb786/shot-record/commit/c0c822dacd32bcbf44937f70435fffb34a5e3e26) · [Tested revision](https://github.com/drabkb786/shot-record/commit/ddb3d40d4b9a1842c5590976ecac83ced6982b50) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50102218030)
 
-- [ ] **06 · Animation, masks and compositing** — Critical
+- [x] **06 · Animation, masks and compositing** — Critical
 
   Animate position, scale, rotation and opacity with keyframes, easing, Bézier curves and a graph editor. Add motion blur, zoom and pan, corner pinning, screen replacement, picture-in-picture, blend modes, 3D-style transforms and motion, object and face tracking. Support green, blue and custom color keys with spill suppression, edge refinement and animated feathered masks.
 
   **Completion check** — Replace a webcam background, inspect fine edges and track a moving subject. Compare the preview and exported frames at keyframes and between them.
+
+  **Verified with synthetic footage** — [Motion guide and editable sample](docs/studio/phase-06/README.md) · [Tests and measurements](docs/studio/phase-06/TESTS.md) · [Motion engine](https://github.com/drabkb786/shot-record/commit/07ffe41cea1637dd6297932cb8ba72d12b787408) · [Installed editor and tests](https://github.com/drabkb786/shot-record/commit/fb41b64043b363528f8be13ff96d275bbba61c8d) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50107589122)
+
+  Tracking follows a user-selected image region. Fine hair, fast movement and uneven lighting still need checks on real camera footage.
 
 - [ ] **07 · Color grading** — High
 
