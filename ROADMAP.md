@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 3 of 15 phases complete · Phase 04 implemented, physical device checks pending**
+**Approved 15 December 2026 · Windows PC first · 4 of 15 phases complete · Phase 04 implemented, physical device checks pending**
 
-**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. Phase 05 covers the professional timeline.
+**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. Phase 06 covers animation, masks and compositing.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -46,11 +46,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
   **Remaining verification** — Measure frame cadence, track onset and drift on physical Windows hardware with a real microphone, loopback endpoint, webcam and two displays. Confirm practical limits with a 4K source and a high-refresh-rate game. Keep this checkbox open until those results are recorded.
 
-- [ ] **05 · Professional timeline and editing** — Critical
+- [x] **05 · Professional timeline and editing** — Critical
 
   Support independent video and audio tracks, locks, mute, visibility, snapping, magnetic and ripple edits, split, trim, join, duplicate, frame stepping and markers. Add grouping, multi-select, nested sequences, compound clips, adjustment layers, attribute copying, J/L cuts, multicamera sync and range export. Include reverse, freeze frame, speed ramps, slow motion and stabilization.
 
   **Completion check** — Cut a two-camera sequence with separate audio. Check sync after ripple edits, undo, save, reopen and export only the marked range.
+
+  **Verified** — [Editing guide](docs/studio/phase-05/README.md) · [Tests and measurements](docs/studio/phase-05/TESTS.md) · [Timeline and render engine](https://github.com/drabkb786/shot-record/commit/6480a93139b57188b7e5f2683cc6077e973ce01f) · [Editor controls](https://github.com/drabkb786/shot-record/commit/c0c822dacd32bcbf44937f70435fffb34a5e3e26) · [Tested revision](https://github.com/drabkb786/shot-record/commit/ddb3d40d4b9a1842c5590976ecac83ced6982b50) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50102218030)
 
 - [ ] **06 · Animation, masks and compositing** — Critical
 
