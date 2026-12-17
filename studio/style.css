@@ -184,6 +184,9 @@ dialog:has(#history){width:min(644px,92vw);max-height:90vh}
 dialog:has(#mediaTools),dialog:has(#mediaDetail){width:min(565px,91vw);max-height:91vh;overflow:auto}
 #mediaDetail h2,.mediaJob,.facts strong,#memberships label{overflow-wrap:anywhere}
 #mediaTools .catalogTools,#mediaDetail .catalogTools{margin-bottom:14px}
+dialog .catalogTools>button{min-width:max-content}
+dialog .catalogTools>input,dialog .catalogTools>select{flex:1 1 0}
+dialog .catalogTools>#groupKind{flex:0 1 140px}
 #mediaTools .group,#mediaDetail .group{gap:7px}
 #mediaTools label,#memberships label{display:flex;align-items:center;gap:6px;color:#d6d8e8;font-size:12px}
 #mediaTools input[type=checkbox],#memberships input{width:auto;accent-color:var(--purple)}

@@ -239,7 +239,7 @@ function appendAssets(result,fromRecorder=false,binOnly=false){
     })
   }else{markDirty(true);paint()}
   if(result.warnings.length)notice(result.warnings.length+' skipped · '+result.warnings.slice(0,3).join('\n'),true)
-  else if(copies)notice(copies+' duplicate files detected. Use the Duplicates filter to review them.',true)
+  else if(copies)notice((copies===1?'One extra copy found.':copies+' extra copies found.')+' Review duplicate files in the media library.',true)
   else if(!binOnly&&!first&&!fromRecorder)notice('Imported. Click + to append, or drag media onto a track.')
 }
 

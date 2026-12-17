@@ -83,7 +83,7 @@ function results(view){
   const progress=libraryStatus()
   const count=rows.length===assets.length?rows.length:rows.length+' / '+assets.length
   const pager=pages>1?`<div class="pageBar">${btn('prevPage','','back','','Previous page')}${catalog.page+1} / ${pages}${btn('nextPage','','next','','Next page')}</div>`:''
-  return `<div class="subhead"><small>${count} files</small>${progress?btn('library',progress,'','jobCount'):view.displays?btn('duplicates',view.displays+' duplicates','','jobCount'):''}</div>
+  return `<div class="subhead"><small>${count} ${assets.length===1?'file':'files'}</small>${progress?btn('library',progress,'','jobCount'):view.displays?btn('duplicates',view.displays+' in duplicates','','jobCount'):''}</div>
     ${cards?'<div class="binItems">'+cards+'</div>':assets.length?'<div class="empty">No matching media<br>'+btn('resetFilter','Clear filters')+'</div>':'<div class="empty">'+icon('media')+'<br>Drop video, images or audio<br>or import a folder.</div>'}${pager}`
 }
 function refreshResults(){
@@ -192,14 +192,14 @@ async function toolsDialog(){
   const currentGroup=project.library?.[key]?.[index]
   popup(`<section id="mediaTools"><h2>Media library</h2>
     <div class="catalogTools">${btn('folder','Import folder','folder')+btn('relink','Relink folder')+btn('sequences','Image sequence')}</div>
-    ${group('Organize '+view.rows.length+' matching files',
+    ${group('Organize '+view.rows.length+' matching '+(view.rows.length===1?'file':'files'),
       '<div class="catalogTools">'+selectList('groupKind',[['collections','Collection'],['folders','Folder']],'collections','Group type')+
       '<input id="groupName" placeholder="New or existing name" maxlength="80">'+btn('fileAll','Add files')+'</div>'+
       (currentGroup?'<div class="catalogTools"><input id="renameTo" value="'+escaped(currentGroup.name)+'" maxlength="1024">'+btn('renameGroup','Rename')+btn('deleteGroup','Delete group')+'</div>':''))}
     ${group('Proxy editing',
       '<label><input type="checkbox" id="autoProxy" '+(autoProxies?'checked':'')+'> Auto-build for large or less compatible video on import and open</label>'+
       '<p>Live playback uses small H.264 copies when available. Export always checks the originals.</p>'+
-      '<div class="catalogTools">'+btn('batchProxy','Build for '+videos.length+' videos')+btn('cancelProxies','Cancel proxies')+btn('clearCache','Clear cache · '+bytes(stats.bytes))+'</div>')}
+      '<div class="catalogTools">'+btn('batchProxy','Build for '+videos.length+(videos.length===1?' video':' videos'))+btn('cancelProxies','Cancel proxies')+btn('clearCache','Clear cache · '+bytes(stats.bytes))+'</div>')}
     <h3>Background jobs</h3><div id="jobList">${jobList()}</div>
     <div class="row">${btn('dismiss','Done','','primary')}</div></section>`)
   $('#autoProxy').onchange=e=>{

@@ -146,6 +146,11 @@ app.once('browser-window-created',(_,win)=>{
       await until('!working&&project.library.favorites.length===1')
       await js('document.querySelector(".asset .file").click();true')
       await until('!working&&!!document.querySelector("#newCollection")')
+      const checkButtons=async selector=>{
+        assert.ok(await js(`[...document.querySelectorAll("${selector} .catalogTools button")].every(b=>b.clientWidth>=b.scrollWidth&&b.clientWidth>40&&b.getBoundingClientRect().right<=b.closest("dialog").getBoundingClientRect().right)`))
+        await wait(350)
+      }
+      await checkButtons('#mediaDetail')
       await shot('Source')
       await js('document.querySelector("#newCollection").value="Interview edits";document.querySelector("[data-do=fileAsset]").click();true')
       await until('!working&&project.library.collections.length===1')
@@ -173,8 +178,11 @@ app.once('browser-window-created',(_,win)=>{
       log('PASS real 640px proxy and 1920px original playback, one-second cut, 30 frames from master, frame error '+mae)
       await js('dismiss();action("library");true')
       await until('!working&&!!document.querySelector("#mediaTools")')
+      await checkButtons('#mediaTools')
       await shot('MediaTools')
-      await js('dismiss();true')
+      await js('document.querySelector("#groupName").value="All rushes";document.querySelector("[data-do=fileAll]").click();true')
+      await until('!working&&project.library.collections.some(c=>c.name==="All rushes"&&c.ids.length===4)')
+      log('PASS library control widths and batch assignment of all four sources')
       saveTo=path.join(root,'Library.nshot')
       await js('action("save");true')
       await until('!working&&!dirty')
@@ -187,7 +195,7 @@ app.once('browser-window-created',(_,win)=>{
       await until('!working&&assets.length===4&&assets.every(a=>a.offline)')
       chosen=folder
       await js('document.querySelector("#bin [data-do=relink]").click();true')
-      await until('!working&&dirty&&assets.every(a=>!a.offline)&&project.library.favorites.length===1&&project.library.collections[0].name==="Interview edits"')
+      await until('!working&&dirty&&assets.every(a=>!a.offline)&&project.library.favorites.length===1&&project.library.collections[0].name==="Interview edits"&&project.library.collections[1]?.ids.length===4')
       await until('assets.some(a=>a.jobs?.proxy?.cached)')
       mediaDest=path.join(root,'Converted.wav')
       await js('const item=assets.find(a=>a.type==="video");sourceDialog(item);document.querySelector("#format").value="wav";document.querySelector("[data-do=convert]").click();true')
