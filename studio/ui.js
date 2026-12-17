@@ -81,7 +81,7 @@ function renderBin(){
       (assets.filter(a=>a.audio).length>60?btn('allAudio','Browse all sources with sound','','secondary wide'):'')+
       '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
-    bin.innerHTML=option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
+    bin.innerHTML=option('motion','Motion & keying','Keyframes, masks, tracking and green screen.','fx')+option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
       option('autoZoom','Zoom on clicks','Use click positions from a tracked take.','fx')+
       option('blur','Blur area','Soften a rectangular area.','frame')+
       option('cover','Solid cover','Hide an area under a color block.','pip')+
@@ -135,6 +135,8 @@ function inspector(){
     props.innerHTML=group(src?escaped(src.name):'Timing & style',fields)+bottom()+'<p style="margin-top:10px">Drag the layer on the timeline to move it. Visual layers can also move in the preview.</p>'
   }
   Cut.inspector(row)
+  if(Motion.supported(row)&&Cut.picks().length===1)props.insertAdjacentHTML('afterbegin',
+    btn('motion','Motion & keying'+(row.motion?' · '+row.motion.keys.length+' ◆':''),'fx','motionBtn'))
   props.scrollTop=prior
 }
 let beforeInput
@@ -304,6 +306,8 @@ function timeline(){
         body+=`<canvas id="w${c.id}" width="${Math.max(1,Math.min(1600,Math.ceil(width)))}" height="32" style="position:absolute;bottom:0;height:${key==='audio'?95:39}%"></canvas>`
         drawing.push({a,c})
       }
+      if(c.motion&&!compound)body+=c.motion.keys.filter(k=>k.t>=0&&k.t<end-start).map(k=>
+        `<i class="motionDot" style="left:${k.t*scale}px"></i>`).join('')
       const name=compound?'◇  Sequence · '+compound+' clips':(c.off?'Off · ':c.reverse?'Reverse · ':c.freeze!=null?'Hold · ':c.stabilize?'Stabilized · ':'')+(blend?c.transition+' · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
       blocks+=`<div data-item="${c.id}" class="block ${key} ${compound?'compound':''} ${c.off?'off':''} ${picks.has(c.id)?'selected':''}" title="${escaped(name)} · ${S.clock(end-start)}" style="left:${leftEdge+start*scale}px;width:${Math.max(4,width)}px;height:${height-4}px;top:${row*height+3}px"><em data-edge="in"></em>${body}<span class="clipName">${escaped(name)}${c.speed&&c.speed!==1?' · '+c.speed+'×':''}</span><em data-edge="out"></em></div>`
     }
@@ -581,6 +585,7 @@ async function action(key,b){
     })
     case 'undo':return historyStep(true)
     case 'redo':return historyStep(false)
+    case 'motion':return MotionPanel.open()
     case 'editTools':case 'track':case 'addVideo':case 'addAudio':case 'snap':case 'ripple':case 'markIn':case 'markOut':
     case 'clearRange':case 'extract':case 'group':case 'compound':case 'ungroup':case 'enter':case 'leave':
     case 'delete':case 'duplicate':case 'copyStyle':case 'pasteStyle':case 'join':case 'reverse':case 'stabilize':
@@ -630,9 +635,14 @@ document.addEventListener('keydown',e=>{
     ({'[':'markIn',']':'markOut',' ':'play',s:'cut',i:'trimIn',o:'trimOut',m:'marker',Delete:'delete',ArrowLeft:'back',ArrowRight:'next',Home:'start',End:'end'})[e.key]
   if(key){e.preventDefault();action(key).catch(e=>notice(e.message))}
 })
-modal.oncancel=e=>{if(rendering||mediaBusy)e.preventDefault();else dismiss()}
+modal.oncancel=e=>{
+  if(motionSession){e.preventDefault();motionSession.cancel()}
+  else if(rendering||mediaBusy)e.preventDefault()
+  else dismiss()
+}
 bridge.listen(({type,value})=>{
   if(type==='mediaJob')return updateMedia(value)
+  if(type==='mediaProgress'&&motionSession?.busy&&$('#mProgress'))$('#mProgress').value=value.done
   if(type==='mediaProgress'&&$('#mediaStatus')){
     $('#mediaStatus').textContent=value.name
     $('progress').value=Math.min(100,value.done/value.total*100)

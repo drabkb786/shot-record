@@ -180,9 +180,13 @@ function createTimeline(S){
   }
   function join(p,c){
     const next=c.type?p.layers.find(l=>l!==c&&lane(l)===lane(c)&&Math.abs(l.start-c.start-c.len)<1e-6):p.clips[p.clips.indexOf(c)+1]
+    let right=next
+    if(c.motion&&next?.motion){
+      right=S.motion.shift({...next},-(c.type?c.len:S.span(c)))
+      right.motion=S.motion.clean(right.motion)
+    }
     const matches=next&&next.type===c.type&&next.asset===c.asset&&next.text===c.text&&next.speed===c.speed&&next.off===c.off&&
-      next.reverse===c.reverse&&next.freeze===c.freeze&&JSON.stringify(attributes(c))===JSON.stringify(attributes(next))
-    if(matches&&c.motion)throw Error('Use Compound to keep the keyframes on both pieces.')
+      next.reverse===c.reverse&&next.freeze===c.freeze&&JSON.stringify(attributes(c))===JSON.stringify(attributes(right))
     if(!matches||(c.type?c.asset&&Math.abs(next.offset-c.offset-c.len)>1e-6:
       next.transition!=='Cut'||Math.abs(c.reverse?c.in-next.out:next.in-c.out)>1e-6))
       throw Error('Join needs matching adjacent pieces of one source. Use Compound for different clips.')

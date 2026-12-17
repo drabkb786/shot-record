@@ -175,6 +175,7 @@ const Cut=(()=>{
         for(const c of T.items(project).filter(x=>ids.includes(x.id))){
           if(c.type!==clipboard.type)throw Error('Select items of the same type.')
           if(!c.type)delete c.stabilize
+          delete c.motion
           Object.assign(c,clipboard.values)
         }
         return

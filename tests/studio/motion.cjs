@@ -110,6 +110,8 @@ async function test(dir){
   const copy=structuredClone(p)
   S.timeline.splitLayer(copy,copy.layers[0],.4)
   assert.deepEqual(M.sample(copy.layers[1].motion,.1),M.sample(l.motion,.5))
+  S.timeline.join(copy,copy.layers[0])
+  assert.deepEqual(copy,p)
   const render=(doc,name,mode='mp4',signal)=>R.render(doc,media,{},mode,file(name),signal,()=>{})
   const out=await render(restored.project,'Composite.mp4')
   assert.ok(out.audio&&out.frames===30)
