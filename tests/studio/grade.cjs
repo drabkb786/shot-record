@@ -78,6 +78,8 @@ async function main(dir){
   await f.writeFile(file('Identity.cube'),identity)
   if(process.env.STUDIO_QA)for(const name of ['Harbor.mp4','Dusk.mp4','Identity.cube'])await f.copyFile(file(name),path.join(process.env.STUDIO_QA,name))
   const media=await Promise.all(refs.map(n=>D.inspect(file(n+'.mp4'))))
+  assert.ok((await R.stillFrame(media[0],.4)).startsWith('data:image/png;base64,iVBOR'))
+  await assert.rejects(R.stillFrame(null,.5),/available/)
   const [a,b]=await Promise.all(refs.map(n=>decode(n+'.mp4')))
   const scope=p=>G.scopes(p,w,h)
   const grade=G.create({...G.presets['Teal & gold'],exposure:.12,temperature:6,curves:{Blue:[[0,.02],[.4,.445],[1,.96]]},lut:G.cube(identity),match:G.match(scope(b),scope(a))})

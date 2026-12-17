@@ -54,6 +54,7 @@ function titles(mode){
 }
 function drawSoon(){cancelAnimationFrame(paintJob);paintJob=requestAnimationFrame(draw)}
 function mediaAt(item,a,pos,rate,volume,inUse){
+  if(gradeSession?.id===item.id&&gradeSession.still)return gradeSession.still
   if(a.offline)return null
   const proxy=useProxies&&a.proxy
   const key=item.id+'/'+a.id+(proxy?'/proxy':'')
@@ -88,7 +89,7 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   }
   if(run&&el.paused&&!el.ended)el.play().catch(()=>{})
   if(!run&&!el.paused)el.pause()
-  return el.readyState>=2?el:null
+  return el.readyState>=2&&!(gradeSession?.id===item.id&&el.seeking)?el:null
 }
 function fadeLevel(t,len,amount){
   const ramp=Math.min(len/2,amount)
@@ -109,7 +110,7 @@ function fitScreen(){
 let motionSession=null,gradeSession=null
 function gradeFrame(c,g,w,h,t){
   const frame=g.getImageData(0,0,w,h)
-  if(gradeSession?.id===c.id)gradeSession.receive(frame,t)
+  if(gradeSession?.id===c.id)gradeSession.receive(c.grade?new ImageData(frame.data.slice(),w,h):frame,t)
   if(!c.grade)return
   Grade.apply(frame.data,w,h,c.grade,t)
   g.putImageData(frame,0,0)

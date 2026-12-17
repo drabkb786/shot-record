@@ -316,6 +316,13 @@ async function create(){
     const data=await projects.resolve(key,remove)
     if(data)return activate(data)
   }))
+  let frameRead
+  handle('stillFrame',async(id,pos)=>{
+    frameRead?.abort()
+    const controller=frameRead=new AbortController()
+    try{return await media.stillFrame(files.get(id),pos,controller.signal)}
+    finally{if(frameRead===controller)frameRead=null}
+  })
   handle('look',async(action,grade)=>{
     if(action==='open'){
       const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Noway looks and 3D LUTs',extensions:['nlook','cube']}]})

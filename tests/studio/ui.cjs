@@ -454,7 +454,11 @@ app.once('browser-window-created',(_,win)=>{
       await shot('Take')
       log('PASS real Studio window, local media playback, split, title, audio, undo and redo, save, MP4 export, recorder handoff')
       app.exit(0)
-    }catch(e){log(e.stack);await shot('Failure');app.exit(1)}
+    }catch(e){
+      log(e.stack)
+      try{log(await js(`JSON.stringify({time,id:gradeSession?.id,active:S.at(project,time)?.c.id,raw:gradeSession?.raw?.count,stats:gradeSession?.stats?.count,hint:document.querySelector('#gHint')?.textContent,players:[...players.values()].map(el=>[el.tagName,el.readyState,el.seeking,el.currentTime,el.error?.message])})`))}catch{}
+      await shot('Failure');app.exit(1)
+    }
   })
 })
 require('./main.js')

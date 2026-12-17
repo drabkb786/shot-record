@@ -58,6 +58,14 @@ async function probe(file,signal){
     frames:Number(video?.nb_frames)||0,pixelFormat:video?.pix_fmt||'',sampleRate:Number(audio?.sample_rate)||0,channels:audio?.channels||0,
     height:video?.height||0,rotation:video?.side_data_list?.find(d=>Number.isFinite(d.rotation))?.rotation||0,codec:video?.codec_name||audio?.codec_name,audioCodec:audio?.codec_name||''}
 }
+async function stillFrame(a,pos,signal){
+  if(!a||a.offline||!['image','video'].includes(a.type)||!Number.isFinite(pos))throw Error('Choose an available picture or video.')
+  const at=a.type==='image'?[]:['-ss',dec(S.clamp(pos,0,Math.max(0,a.duration-.04)))]
+  const png=await run('ffmpeg',[...common,...input,...at,'-i',a.file,'-map','0:'+a.videoIndex,'-frames:v','1','-an',
+    '-vf','scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2','-threads','1','-c:v','png','-f','image2pipe','pipe:1'],{signal,timeout:12000})
+  if(!png.length)throw Error('This frame could not be decoded. Move one frame earlier.')
+  return 'data:image/png;base64,'+png.toString('base64')
+}
 async function thumbnail(file,info,signal){
   const png=await run('ffmpeg',[...common,...input,'-i',file,'-map','0:'+info.videoIndex,'-frames:v','1','-vf',
     'scale=248:142:force_original_aspect_ratio=decrease','-threads','1','-c:v','png','-f','image2pipe','pipe:1'],{timeout:40000,signal})
@@ -381,4 +389,4 @@ async function trackMotion(p,assets,id,source,signal,progress){
   const request=require('./tracking').request(exe('ffmpeg'),a,project,id,source)
   return motionWorker.task(request,signal,progress)
 }
-module.exports={trackMotion,matchSound,mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}
+module.exports={stillFrame,trackMotion,matchSound,mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}

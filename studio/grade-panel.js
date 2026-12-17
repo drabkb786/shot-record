@@ -82,6 +82,7 @@ const GradePanel=(()=>{
     const end=Math.max(0,len-1/project.fps),originalTime=time,adjust=row.type==='adjust'
     pause()
     let view='After',tab='Light',band='Skin',channel='Master',split=.5,gray=false,busy=false,paintId=0
+    let fallback,ticket=0
     let before,after,rawStats,stats,clock=0,look='',picked=-1
     let draft=G.clean(row.grade||G.create())
     const tabs=['Light','Wheels','Curves','HSL','Looks']
@@ -121,18 +122,20 @@ const GradePanel=(()=>{
       if(save&&!remove&&adjust&&G.spatial(draft))return hint('Apply spatial effects directly to a clip.')
       const next=save&&!remove?G.clean(draft):null
       cancelAnimationFrame(paintId)
+      clearTimeout(fallback);ticket++
       gradeSession=null;dismiss()
       if(save)change(()=>{if(remove)delete row.grade;else row.grade=next})
       else seek(originalTime)
       drawSoon()
     }
     function receive(frame,t){
+      clearTimeout(fallback)
       before=frame;clock=t;rawStats=G.scopes(frame.data,frame.width,frame.height)
       $('#gSeek').value=t;$('#gClock').textContent=S.clock(t)
       schedule()
     }
     function schedule(){
-      if(!before||paintId)return
+      if(!before||paintId||gradeSession!==s)return
       paintId=requestAnimationFrame(()=>{
         paintId=0
         const {width:w,height:h}=before
@@ -233,7 +236,31 @@ const GradePanel=(()=>{
     function move(t){
       before=null;after=null;stats=null;rawStats=null
       cancelAnimationFrame(paintId);paintId=0
-      seek(start+clamp(t,0,end))
+      clock=clamp(t,0,end)
+      s.still=null
+      const request=++ticket
+      clearTimeout(fallback)
+      $('#gClock').textContent=S.clock(clock)
+      $('#gSeek').value=clock
+      seek(start+clock)
+      fallback=setTimeout(async()=>{
+        if(gradeSession!==s||request!==ticket||before)return
+        try{
+          draw()
+          if(before)return
+          if(adjust)throw Error('Choose a time inside a visible section of the timeline.')
+          const pos=row.type?row.offset+clock:row.freeze??(row.reverse?row.out-clock*row.speed-1/project.fps:row.in+clock*row.speed)
+          const img=new Image()
+          img.src=await bridge.stillFrame(row.asset,pos)
+          await img.decode()
+          if(gradeSession!==s||request!==ticket||before)return
+          s.still=img
+          draw()
+          if(!before)throw Error('The selected shot is not visible here. Move the playhead inside the shot.')
+        }catch(err){
+          if(gradeSession===s&&request===ticket&&!before)hint(err.message)
+        }
+      },450)
     }
     panel.oninput=panel.onchange=e=>{
       const el=e.target,k=el.dataset.color
@@ -330,7 +357,7 @@ const GradePanel=(()=>{
       }
       if(!drag)return
       e.preventDefault()
-      if(el.hasPointerCapture(e.pointerId)||e.isTrusted)el.setPointerCapture(e.pointerId)
+      if(e.isTrusted)el.setPointerCapture(e.pointerId)
       drag(x,y)
       el.onpointermove=event=>drag(...point(el,event))
       el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>{el.onpointermove=null}
