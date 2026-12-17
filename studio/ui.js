@@ -3,7 +3,7 @@ const bin=$('#bin'),props=$('#properties'),plot=$('#plot'),tracks=$('#tracks'),m
 let tab='Media',undos=[],redos=[],dirty=false,scale=65,autoFit=true,toastTimer,backupTimer,saving=false,working=false,voice,dragKey
 const escaped=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const IDs=()=>assets.map(a=>a.id)
-const label={music:'Audio',title:'Title',caption:'Subtitle',pip:'Overlay',cover:'Cover',blur:'Blur',zoom:'Zoom'}
+const label={adjust:'Adjustment',music:'Audio',title:'Title',caption:'Subtitle',pip:'Overlay',cover:'Cover',blur:'Blur',zoom:'Zoom'}
 const group=(title,inside)=>`<div class="group"><h3>${title}</h3>${inside}</div>`
 function btn(key,name,symbol='',style='secondary',hint=''){
   return `<button class="${style}" data-do="${key}" title="${escaped(hint||name)}">${symbol?icon(symbol):''}${name}</button>`
@@ -29,12 +29,13 @@ function remember(old){
 }
 function change(fn){
   pause()
-  const old=structuredClone(project)
+  const old=structuredClone(project),oldTime=time,oldSelection=selected
   try{
     fn()
     project=S.clean(project,assets)
+    S.timeline.checkLocks(old,project)
     remember(old);paint()
-  }catch(e){project=old;paint();notice(e.message)}
+  }catch(e){project=old;time=oldTime;selected=oldSelection;paint();notice(e.message)}
 }
 function historyStep(back){
   const from=back?undos:redos,to=back?redos:undos
@@ -55,8 +56,8 @@ function paint(){
   time=S.clamp(time,0,lengthOf())
   renderBin();inspector();timeline();drawSoon()
 }
-function select(item,jump=false){
-  selected=item?.id||''
+function select(item,jump=false,extend=false){
+  Cut.choose(item,extend)
   if(jump&&item){
     const t=item.type?item.start:S.sequence(project).find(x=>x.c===item)?.start||0
     seek(t+.01)
@@ -80,7 +81,7 @@ function renderBin(){
       (assets.filter(a=>a.audio).length>60?btn('allAudio','Browse all sources with sound','','secondary wide'):'')+
       '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
-    bin.innerHTML=option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
+    bin.innerHTML=option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
       option('autoZoom','Zoom on clicks','Use click positions from a tracked take.','fx')+
       option('blur','Blur area','Soften a rectangular area.','frame')+
       option('cover','Solid cover','Hide an area under a color block.','pip')+
@@ -109,8 +110,8 @@ function inspector(){
       `<p>${S.dimensions(project).join(' × ')} px · MP4 · H.264 + AAC</p>`)+
       group('Project details',`<p>${project.clips.length} clips · ${project.layers.length} layers · ${S.clock(lengthOf())}</p>`+btn('saveas','Save a copy','copy','secondary tight'))
   }else if(!item.type){
-    props.innerHTML=group(escaped(src.name),num('in','Start (s)',0,item.out-.04)+num('out','End (s)',item.in+.04,src.type==='image'?3600:src.duration)+
-      choice('speed','Speed',S.speed,'×')+num('fade','Fade (s)',0,4,.1)+
+    props.innerHTML=group(escaped(src.name),num('in','Start (s)',0,item.out-.04)+num('out','End (s)',item.in+.04,item.freeze!=null||src.type==='image'?3600:src.duration)+
+      choice('speed','Speed',[...new Set([...S.speed,item.speed])],'×')+num('fade','Fade (s)',0,4,.1)+
       `<div class="row">${btn('left','Earlier','back','secondary tight')+btn('right','Later','next','secondary tight')}</div>`)+
       (project.clips.indexOf(item)>0?group('Transition in',choice('transition','Style',S.transitions)+(item.transition==='Cut'?'':num('blend','Length (s)',.15,3,.05)+'<p>Overlaps up to half of each clip. Clips shorter than 0.24 s use a cut.</p>')):'')+
       (src.audio?group('Audio',sound()):'')+
@@ -123,15 +124,17 @@ function inspector(){
     if(src)fields+=num('offset','Source (s)',0,src.duration)
     if(['title','caption'].includes(item.type))fields+=`<textarea maxlength="640" data-field="text" aria-label="Text">${escaped(item.text)}</textarea>`+
       range('size','Text size',1,24,.5).replace(Math.round(item.size*100)+'%',item.size+'%')+color('color','Color')+btn('box',item.box?'Remove box':'Add box','','secondary tight')
+    if(item.type==='adjust')fields+=range('light','Light',.25,2)+range('contrast','Contrast',.25,2)+range('sat','Saturation',0,2)
     if(item.type==='cover')fields+=color('color','Color')
     if(['cover','blur','pip'].includes(item.type))fields+=range('w','Width',.03,1)
     if(['cover','blur'].includes(item.type))fields+=range('h','Height',.03,1)
     if(item.type==='zoom')fields+=range('zoom','Zoom',1.05,4)
-    if(!['music','zoom','blur'].includes(item.type))fields+=range('opacity','Opacity',.1,1)
-    if(item.type!=='music')fields+=position()
+    if(!['music','zoom','blur','adjust'].includes(item.type))fields+=range('opacity','Opacity',.1,1)
+    if(!['music','adjust'].includes(item.type))fields+=position()
     if(src?.audio)fields+=sound()+num('fade','Fade (s)',0,4)
     props.innerHTML=group(src?escaped(src.name):'Timing & style',fields)+bottom()+'<p style="margin-top:10px">Drag the layer on the timeline to move it. Visual layers can also move in the preview.</p>'
   }
+  Cut.inspector(row)
   props.scrollTop=prior
 }
 let beforeInput
@@ -151,7 +154,12 @@ props.addEventListener('change',e=>{
   if(beforeInput){remember(beforeInput);beforeInput=null;timeline();drawSoon();$('[data-do=undo]').disabled=false;return}
   change(()=>{
     const item=current()||project
-    item[k]=typeof item[k]==='number'?Number(el.value):el.value
+    const v=typeof item[k]==='number'?Number(el.value):el.value
+    if(!item.type&&['in','out'].includes(k)){
+      const sign=item.reverse?-1:1
+      S.timeline.trim(project,item,item.reverse?(k==='in'?'out':'in'):k,(v-item[k])*sign/item.speed,asset(item.asset))
+    }else if(k==='speed')S.timeline.retime(project,item,()=>item[k]=v)
+    else item[k]=v
   })
 })
 let beforeName
@@ -167,7 +175,7 @@ $('#name').onblur=()=>{
   $('#name').value=project.name
   $('[data-do=undo]').disabled=!undos.length
 }
-function addAsset(a,mode='clip',atTime=time){
+function addAsset(a,mode='clip',atTime=time,track){
   if(!a)return
   if(a.type==='audio')mode='music'
   if(mode!=='clip'&&!lengthOf())throw Error('Start with a video or image, then add this layer.')
@@ -180,6 +188,8 @@ function addAsset(a,mode='clip',atTime=time){
   }else{
     const start=atTime>=lengthOf()-.02?0:atTime
     const layer=S.layer(mode,start,{asset:a.id,len:Math.min(a.duration,lengthOf()-start)})
+    const target=track||S.timeline.free(project,layer)
+    if(target!==S.timeline.lane(layer))layer.track=target
     project.layers.push(layer);selected=layer.id
   }
 }
@@ -244,9 +254,8 @@ function appendAssets(result,fromRecorder=false,binOnly=false){
   else if(!binOnly&&!first&&!fromRecorder)notice('Imported. Click + to append, or drag media onto a track.')
 }
 
-const leftEdge=96
-const laneNames=[['titles','Titles','text'],['overlay','Overlay','pip'],['video','Video','movie'],['audio','Audio','music'],['effects','Effects','fx']]
-const laneFor=item=>!item.type?'video':['title','caption'].includes(item.type)?'titles':item.type==='music'?'audio':item.type==='pip'?'overlay':'effects'
+const leftEdge=116
+const laneKind=k=>k==='V1'?'video':k==='T'?'titles':k==='FX'?'effects':k[0]==='A'?'audio':'overlay'
 const locate=event=>S.clamp((event.clientX-tracks.getBoundingClientRect().left+tracks.scrollLeft-leftEdge)/scale,0,lengthOf())
 function updateHead(follow=false){
   $('#position').textContent=S.clock(time)
@@ -274,14 +283,15 @@ function timeline(){
     html+=`<span style="left:${leftEdge+t*scale}px">${S.clock(t,step<1?'time':'short')}</span>`
   }
   for(const t of project.markers)if(t<=total)html+=`<i class="mark" data-mark="${t}" style="left:${leftEdge+t*scale-4}px" title="${S.clock(t)}"></i>`
-  html+='</div>'
-  const seq=S.sequence(project)
+  html+=Cut.bar()+'</div>'
+  const seq=Cut.blocks(S.sequence(project)),picks=new Set(Cut.picks())
   const drawing=[]
-  for(const [key,title,sym] of laneNames){
-    const entries=key==='video'?seq:project.layers.filter(l=>laneFor(l)===key).map(c=>({start:c.start,end:c.start+c.len,c})).sort((a,b)=>a.start-b.start)
+  for(const track of S.timeline.lanes(project)){
+    const key=laneKind(track),state=S.timeline.state(project,track)
+    const entries=key==='video'?seq:project.layers.filter(l=>S.timeline.lane(l)===track).map(c=>({start:c.start,end:c.start+c.len,c})).sort((a,b)=>a.start-b.start)
     let blocks=''
     const ends=[],height=key==='video'?51:key==='audio'?37:31
-    for(const {start,end,c,blend} of entries){
+    for(const {start,end,c,blend,compound} of entries){
       const a=asset(c.asset),width=(end-start)*scale
       let row=ends.findIndex(stop=>start>=stop-.002)
       if(row<0)row=ends.length
@@ -290,14 +300,14 @@ function timeline(){
       if(a?.thumb&&key!=='audio'){
         body=`<img draggable="false" src="${a.thumb}" alt="">`.repeat(Math.max(1,Math.ceil(Math.min(1800,width)/72)))
       }
-      if(a?.wave&&c.volume>0){
+      if(a?.wave&&c.volume>0&&!compound&&!state.muted&&c.freeze==null){
         body+=`<canvas id="w${c.id}" width="${Math.max(1,Math.min(1600,Math.ceil(width)))}" height="32" style="position:absolute;bottom:0;height:${key==='audio'?95:39}%"></canvas>`
         drawing.push({a,c})
       }
-      const name=(blend?c.transition+' · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
-      blocks+=`<div data-item="${c.id}" class="block ${key} ${selected===c.id?'selected':''}" title="${escaped(name)} · ${S.clock(end-start)}" style="left:${leftEdge+start*scale}px;width:${Math.max(4,width)}px;height:${height-4}px;top:${row*height+3}px"><em data-edge="in"></em>${body}<span class="clipName">${escaped(name)}${c.speed&&c.speed!==1?' · '+c.speed+'×':''}</span><em data-edge="out"></em></div>`
+      const name=compound?'◇  Sequence · '+compound+' clips':(c.off?'Off · ':c.reverse?'Reverse · ':c.freeze!=null?'Hold · ':c.stabilize?'Stabilized · ':'')+(blend?c.transition+' · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
+      blocks+=`<div data-item="${c.id}" class="block ${key} ${compound?'compound':''} ${c.off?'off':''} ${picks.has(c.id)?'selected':''}" title="${escaped(name)} · ${S.clock(end-start)}" style="left:${leftEdge+start*scale}px;width:${Math.max(4,width)}px;height:${height-4}px;top:${row*height+3}px"><em data-edge="in"></em>${body}<span class="clipName">${escaped(name)}${c.speed&&c.speed!==1?' · '+c.speed+'×':''}</span><em data-edge="out"></em></div>`
     }
-    html+=`<div class="lane ${key}" data-lane="${key}" style="height:${Math.max(1,ends.length)*height+3}px"><label>${icon(sym)}${title}</label>${blocks||(!total&&key==='video'?'<div class="ghost">Drop a video or image here</div>':'')}</div>`
+    html+=`<div class="lane ${key} ${state.locked?'locked':''} ${state.hidden?'dim':''}" data-lane="${track}" style="height:${Math.max(1,ends.length)*height+3}px"><label>${Cut.controls(track)}</label>${blocks||(!total&&key==='video'?'<div class="ghost">Drop a video or image here</div>':'')}</div>`
   }
   plot.innerHTML=html+'<div id="head"></div>'
   for(const {a,c} of drawing){
@@ -306,7 +316,7 @@ function timeline(){
     g.fillStyle=c.type?'#71dfc7':'#c3b8ff'
     const from=c.type?c.offset:c.in,len=c.type?c.len:c.out-c.in
     for(let x=0;x<el.width;x+=3){
-      const k=Math.floor((from+x/Math.max(1,el.width)*len)/a.duration*a.wave.length)
+      const k=Math.floor((from+(c.reverse?el.width-x:x)/Math.max(1,el.width)*len)/a.duration*a.wave.length)
       const h=Math.max(1,Math.min(16,(a.wave[k]||0)*.2*c.volume))
       g.fillRect(x,16-h,2,h*2)
     }
@@ -337,45 +347,66 @@ plot.addEventListener('pointerdown',e=>{
   const block=e.target.closest('.block')
   const pos=locate(e)
   if(!block){
-    seek(pos);dragging(ev=>seek(locate(ev)));return
+    select()
+    const jump=ev=>seek(ev.altKey?locate(ev):S.timeline.snap(project,locate(ev),6/scale))
+    jump(e);dragging(jump);return
   }
   const row=[...project.clips,...project.layers].find(c=>c.id===block.dataset.item)
   const edge=e.target.dataset.edge
-  const startX=e.clientX,oldScale=scale
-  select(row);seek(pos)
-  const old=structuredClone(project)
-  const original={...row},a=asset(row.asset)
+  const startX=e.clientX,oldScale=scale,playhead=time,T=S.timeline
+  const extend=e.shiftKey||e.ctrlKey||e.metaKey
+  if(extend||!Cut.picks().includes(row.id)||Cut.picks().length===1)select(row,false,extend)
+  seek(pos)
+  if(extend)return
+  const ids=Cut.picks()
+  if(T.items(project).some(c=>ids.includes(c.id)&&T.state(project,c).locked))return
+  if(edge&&ids.length>1)return notice('Open the sequence or select a single clip to trim.')
+  const old=structuredClone(project),a=asset(row.asset)
+  const part=row.type?{start:row.start,end:row.start+row.len}:S.sequence(project).find(x=>x.c===row)
+  const pos0=edge==='out'?part.end:part.start
   let changed=false
   dragging(ev=>{
-    const delta=(ev.clientX-startX)/oldScale
     if(Math.abs(ev.clientX-startX)<4&&!changed)return
     changed=true
-    if(!row.type){
-      if(edge==='in')row.in=S.clamp(original.in+delta*row.speed,0,row.out-.04)
-      else if(edge==='out')row.out=S.clamp(original.out+delta*row.speed,row.in+.04,a.type==='image'?3600:a.duration)
-      else{
+    const raw=pos0+(ev.clientX-startX)/oldScale
+    const delta=(ev.altKey?raw:T.snap(old,raw,7/oldScale,ids,playhead))-pos0
+    project=structuredClone(old)
+    const item=T.items(project).find(c=>c.id===row.id)
+    if(edge)T.trim(project,item,edge,delta,a)
+    else{
+      const main=project.clips.filter(c=>ids.includes(c.id)),layers=project.layers.filter(c=>ids.includes(c.id))
+      let shift=delta
+      if(main.length){
         const over=S.at(old,S.clamp(pos+delta,0,S.duration(old)))
-        const index=old.clips.findIndex(c=>c.id===over.c.id)
-        project.clips.splice(project.clips.indexOf(row),1)
-        project.clips.splice(index,0,row)
+        const first=S.sequence(project).find(x=>x.c===main[0])
+        if(!ids.includes(over.c.id)){
+          const rest=project.clips.filter(c=>!ids.includes(c.id))
+          rest.splice(rest.findIndex(c=>c.id===over.c.id)+(delta>0?1:0),0,...main)
+          project.clips=rest
+        }
+        shift=S.sequence(project).find(x=>x.c===main[0]).start-first.start
       }
-    }else if(edge==='in'){
-      const d=S.clamp(delta,a?Math.max(-original.start,-original.offset):-original.start,original.len-.04)
-      row.start=original.start+d;row.len=original.len-d
-      if(a)row.offset=original.offset+d
-    }else if(edge==='out')row.len=S.clamp(original.len+delta,.04,a&&a.type!=='image'?a.duration-row.offset:86400)
-    else row.start=S.clamp(original.start+delta,0,Math.max(0,lengthOf()-.04))
+      if(layers.length){
+        shift=S.clamp(shift,-Math.min(...layers.map(c=>c.start)),Math.max(0,lengthOf()-.04-Math.max(...layers.map(c=>c.start))))
+        for(const c of layers)c.start+=shift
+        const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.lane')?.dataset.lane
+        if(ids.length===1&&target&&laneKind(target)===laneKind(T.lane(item))&&['music','pip'].includes(item.type))item.track=target
+      }
+    }
     timeline();drawSoon()
-  },()=>{
+  },ev=>{
     if(changed){
-      try{project=S.clean(project,assets);remember(old)}catch{project=old}
+      try{
+        if(ev.type==='pointercancel')project=old
+        else{project=S.clean(project,assets);T.checkLocks(old,project);remember(old)}
+      }catch(e){project=old;notice(e.message)}
       paint()
     }
   })
 })
 canvas.addEventListener('pointerdown',e=>{
   const row=current()
-  if(!row?.type||row.type==='music')return
+  if(!row?.type||['music','adjust'].includes(row.type)||S.timeline.state(project,row).locked||Cut.picks().length>1)return
   pause()
   const old=structuredClone(project)
   const rect=canvas.getBoundingClientRect()
@@ -406,7 +437,8 @@ document.ondrop=e=>{
   if(e.dataTransfer.files.length)job(async()=>appendAssets(await bridge.drop(e.dataTransfer.files)))
   else if(dragKey){
     const lane=e.target.closest('.lane')?.dataset.lane
-    change(()=>addAsset(asset(dragKey),lane==='overlay'?'pip':lane==='audio'?'music':'clip',locate(e)))
+    const kind=lane?laneKind(lane):''
+    change(()=>addAsset(asset(dragKey),kind==='overlay'?'pip':kind==='audio'?'music':'clip',locate(e),lane))
     dragKey=null
   }
 }
@@ -446,6 +478,7 @@ function exportDialog(){
   pause()
   const [w,h]=S.dimensions(project)
   popup(`<h2>Export video</h2><p>${escaped(project.name)} · ${S.clock(lengthOf())}</p>
+      ${Cut.marked()?`<label class="prop">Export<select id="exportRange"><option value="range">Marked · ${Cut.rangeLabel()}</option><option value="all">Full timeline</option></select></label>`:''}
       ${group('Output settings',`<label class="prop">Resolution<select id="exportSize">${S.sizes.map(n=>`<option value="${n}" ${n===project.size?'selected':''}>${n}p</option>`).join('')}</select></label>
       <label class="prop">Frame rate<select id="exportFps">${S.rates.map(n=>`<option value="${n}" ${n===project.fps?'selected':''}>${n} fps</option>`).join('')}</select></label>
       <label class="prop">Quality<select id="exportQuality">${['High','Compact','Master'].map(n=>`<option ${n===project.quality?'selected':''}>${n}</option>`).join('')}</select></label>`)}
@@ -467,11 +500,13 @@ async function render(mode){
     }
   }
   const preview=mode==='preview'
+  const request=structuredClone(project)
+  if(!preview&&$('#exportRange')?.value==='range')request.edit.only=true
   rendering=true
   popup(`<h2>${preview?'Rendering preview':'Exporting '+mode.toUpperCase()}</h2><p id="pct">Preparing the timeline…</p>
      <progress max="100" value="0"></progress><div class="row">${btn('cancel','Cancel export')}</div>`)
   try{
-    const r=await bridge.export(project,titles(mode),mode)
+    const r=await bridge.export(request,titles(mode),mode)
     if(!r)return dismiss()
     if(preview){
       popup(`<video controls autoplay src="${r.url}"></video><div class="row">${btn('dismiss','Back to editor','','primary')}</div>`)
@@ -546,33 +581,22 @@ async function action(key,b){
     })
     case 'undo':return historyStep(true)
     case 'redo':return historyStep(false)
-    case 'delete':if(row)change(()=>{
-      const list=row.type?project.layers:project.clips
-      list.splice(list.indexOf(row),1);selected=''
-    });return
-    case 'duplicate':if(row)change(()=>{
-      const copy={...row,id:S.id()}
-      if(row.type){copy.start=Math.min(row.start+row.len,Math.max(0,lengthOf()-row.len));project.layers.push(copy)}
-      else project.clips.splice(project.clips.indexOf(row)+1,0,copy)
-      selected=copy.id
-    });return
+    case 'editTools':case 'track':case 'addVideo':case 'addAudio':case 'snap':case 'ripple':case 'markIn':case 'markOut':
+    case 'clearRange':case 'extract':case 'group':case 'compound':case 'ungroup':case 'enter':case 'leave':
+    case 'delete':case 'duplicate':case 'copyStyle':case 'pasteStyle':case 'join':case 'reverse':case 'stabilize':
+    case 'detach':case 'syncPoint':case 'angle':case 'ramp':case 'freeze':case 'cut':case 'trimIn':case 'trimOut':
+      return Cut.action(key,b)
+    case 'adjust':if(modal.open)dismiss();return addLayer('adjust')
     case 'left':case 'right':if(row&&!row.type)change(()=>{
       const list=project.clips,index=list.indexOf(row)
       list.splice(index,1);list.splice(Math.max(0,index+(key==='left'?-1:1)),0,row)
       time=S.sequence(project).find(x=>x.c===row).start
     });return
-    case 'resetClip':return change(()=>Object.assign(row,S.clip(asset(row.asset),{id:row.id})))
+    case 'resetClip':return change(()=>S.timeline.retime(project,row,()=>{
+      project.clips[project.clips.indexOf(row)]=S.clip(asset(row.asset),{id:row.id})
+    }))
     case 'flip':case 'box':return change(()=>row[key]=!row[key])
     case 'toggleSound':return change(()=>row.volume=row.volume?0:1)
-    case 'cut':return change(()=>selected=S.split(project,time))
-    case 'trimIn':case 'trimOut':return change(()=>{
-      const part=S.at(project,time)
-      if(!part||time-part.start<.05||part.end-time<.05)throw Error('Place the playhead inside the clip.')
-      const c=part.c
-      c[key==='trimIn'?'in':'out']=c.in+(time-part.start)*c.speed
-      if(key==='trimIn')time=part.start
-      selected=c.id
-    })
     case 'marker':return change(()=>{
       const i=project.markers.findIndex(n=>Math.abs(n-time)<.12)
       if(i>=0)project.markers.splice(i,1);else project.markers.push(time)
@@ -587,7 +611,7 @@ async function action(key,b){
     case 'export':return exportDialog()
     case 'proof':return job(()=>render('preview'))
     case 'gif':case 'mp4':return job(()=>render(key))
-    case 'keys':return popup(`<h2>Studio shortcuts</h2><p>Space · Play or pause<br>← / → · Move one frame<br>S · Split at playhead<br>I / O · Trim start / end<br>M · Toggle marker<br>Ctrl+D · Duplicate<br>Delete · Remove selected item<br>Ctrl+Z / Ctrl+Y · Undo / Redo<br>Ctrl+O / Ctrl+S · Open / Save</p><p>Drag clip edges to trim, move layers along their tracks or drag a selected visual layer on the canvas. Overlays use absolute timeline times. Render preview to check the mix and effects.</p><p>Record with Ctrl+Shift+F9 and pause with Ctrl+Shift+F10 while the recorder is open.</p><div class="row">${btn('dismiss','Done','','primary')}</div>`)
+    case 'keys':return popup(`<h2>Studio shortcuts</h2><p>Space · Play or pause<br>← / → · Move one frame<br>S · Split at playhead<br>I / O · Trim start / end<br>M · Toggle marker<br>Ctrl+D · Duplicate<br>Delete · Remove selected item<br>Ctrl+Z / Ctrl+Y · Undo / Redo<br>Ctrl+O / Ctrl+S · Open / Save</p><p>Drag clip edges to trim, move layers along their tracks or drag a selected visual layer on the canvas. Shift-click for multiple items. Ctrl+G groups them. Use [ and ] to mark an export. Ripple shifts other tracks with V1 edits. Render preview to check the mix and effects.</p><p>Record with Ctrl+Shift+F9 and pause with Ctrl+Shift+F10 while the recorder is open.</p><div class="row">${btn('dismiss','Done','','primary')}</div>`)
   }
 }
 document.addEventListener('click',e=>{
@@ -599,8 +623,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(modal.open||e.target.matches('input,textarea,select,[contenteditable]'))return
   const cmd=e.ctrlKey||e.metaKey
-  const key=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',s:e.shiftKey?'saveas':'save',o:'open',d:'duplicate'})[e.key.toLowerCase()]:
-    ({' ':'play',s:'cut',i:'trimIn',o:'trimOut',m:'marker',Delete:'delete',ArrowLeft:'back',ArrowRight:'next',Home:'start',End:'end'})[e.key]
+  const key=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',s:e.shiftKey?'saveas':'save',o:'open',d:'duplicate',g:e.shiftKey?'ungroup':'group'})[e.key.toLowerCase()]:
+    ({'[':'markIn',']':'markOut',' ':'play',s:'cut',i:'trimIn',o:'trimOut',m:'marker',Delete:'delete',ArrowLeft:'back',ArrowRight:'next',Home:'start',End:'end'})[e.key]
   if(key){e.preventDefault();action(key).catch(e=>notice(e.message))}
 })
 modal.oncancel=e=>{if(rendering||mediaBusy)e.preventDefault();else dismiss()}

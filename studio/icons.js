@@ -1,5 +1,9 @@
 'use strict'
 const symbols={
+  lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+  unlock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0 M12 14v3',
+  eyeOff:'M2 3l20 18 M3 8q-2 2-2 4 8 12 17 5 M7 6q8-5 16 6l-2 3',
+
   new:'M6 3h8l4 4v14H6z M12 9v8 M8 13h8',
   folder:'M2 6h8l2 2h10v11H2z M2 6V4h7l2 2',
   save:'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 20v-7h10v7',

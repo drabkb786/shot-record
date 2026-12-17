@@ -53,7 +53,11 @@
 <button data-do="trimIn" title="Trim start to playhead (I)" data-icon="in"></button><button data-do="trimOut" title="Trim end to playhead (O)" data-icon="out"></button>
 <button data-do="duplicate" title="Duplicate (Ctrl+D)" data-icon="copy"></button>
 <button data-do="delete" title="Remove selected (Delete)" data-icon="delete"></button><b></b>
-<button data-do="marker" title="Add or remove marker (M)" data-icon="flag">Marker</button>
+<button data-do="editTools" data-icon="sliders">Edit tools</button>
+<button data-do="leave" hidden title="Back to parent sequence">↑ Exit</button>
+<button data-do="snap" title="Snap to edges, markers and playhead">Snap</button>
+<button data-do="ripple" title="Shift all tracks with main video cuts">Ripple</button>
+<button data-do="marker"  title="Add or remove marker (M)" data-icon="flag">Marker</button>
 <button data-do="voice" title="Narrate from the playhead" data-icon="mic" id="voice">Voiceover</button>
 <div class="spacer"></div>
 <button data-do="fit" title="Fit all clips" data-icon="frame">Fit</button>
@@ -73,6 +77,7 @@
 <script src="viewer.js"></script>
 <script src="history.js"></script>
 <script src="library.js"></script>
+<script src="cut-tools.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

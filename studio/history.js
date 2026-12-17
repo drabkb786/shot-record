@@ -52,7 +52,7 @@ function loadProject(data){
   beforeName=null;beforeInput=null
   resetPlayers(true);failed.clear();assets=data.items;project=data.project;undos=[];redos=[]
   resetCatalog();prepareMedia(assets)
-  selected='';time=0;tab='Media';autoFit=true;firstEdit=0;lastDraft=null;markDirty(!!data.copy);paint()
+  Cut.reset();selected='';time=0;tab='Media';autoFit=true;firstEdit=0;lastDraft=null;markDirty(!!data.copy);paint()
   $('#message').hidden=true
   const offline=assets.filter(a=>a.offline).length
   const hidden=project.layers.filter(l=>l.start>=lengthOf()).length+project.markers.filter(t=>t>lengthOf()).length

@@ -27,6 +27,7 @@ async function test(dir){
   film('color=blue:s=320x180:r=30:d=4',main)
   film("color=red:s=320x180:r=30:d=4,drawbox=c=lime:t=fill:enable='gte(t,2.5)'",second)
   ff('-f','lavfi','-i','sine=frequency=880:sample_rate=48000:duration=1.5','-af','adelay=2500:all=1',sound)
+  if(process.env.STUDIO_QA)for(const file of [main,second,sound])await f.copyFile(file,path.join(process.env.STUDIO_QA,path.basename(file)))
   const media=await Promise.all([main,second,sound].map(file=>D.inspect(file)))
   const [a,b,m]=media
   let p={...S.blank(),size:480,clips:[S.clip(a)],layers:[
