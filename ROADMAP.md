@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 5 of 15 phases complete · Phase 04 implemented, physical device checks pending**
+**Approved 15 December 2026 · Windows PC first · 6 of 15 phases complete · Phase 04 implemented, physical device checks pending**
 
-**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. The [Phase 06 motion workflow](docs/studio/phase-06/README.md) passed the controlled background replacement, tracking and export checks. Phase 07 covers color grading.
+**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. The [Phase 06 motion workflow](docs/studio/phase-06/README.md) passed the controlled background replacement, tracking and export checks. The [Phase 07 color workflow](docs/studio/phase-07/README.md) passed shot matching, look reload and scope comparisons. Phase 08 covers effects and transitions.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -64,11 +64,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
   Tracking follows a user-selected image region. Fine hair, fast movement and uneven lighting still need checks on real camera footage.
 
-- [ ] **07 · Color grading** — High
+- [x] **07 · Color grading** — High
 
   Add color wheels, RGB curves, HSL, white balance, exposure, highlights, shadows, saturation, skin tone controls, LUT import and presets, shot matching, auto correction, vignette and grain. Include histogram, RGB parade, vectorscope and before/after views.
 
   **Completion check** — Grade reference clips, match two shots, save and reload a look, and compare scope readings and exported colors.
+
+  **Verified on SDR reference clips** — [Color guide and editable project](docs/studio/phase-07/README.md) · [Measurements and limitations](docs/studio/phase-07/TESTS.md) · [Color engine and editor](https://github.com/drabkb786/shot-record/commit/a7622f5c94d7fb789b1bc6e54a6171808745dd15) · [Tested revision](https://github.com/drabkb786/shot-record/commit/fe1dedeb5683127fd688fbfb13f4dfec02aa94ac) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50116882686)
 
 ## Creative tools
 
