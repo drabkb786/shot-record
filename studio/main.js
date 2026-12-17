@@ -190,13 +190,16 @@ function trusted(contents){return win&&contents===win.webContents}
 async function create(){
   background=new Background(app.getPath('userData'),event=>send('mediaJob',event))
   temp=await f.mkdtemp(path.join(os.tmpdir(),'Noway-preview-'))
-  protocol.handle('noway',req=>{
+  protocol.handle('noway',async req=>{
     const url=new URL(req.url),a=files.get(url.pathname.slice(1))
     if(!a||a.offline)return new Response(null,{status:404})
     const file=url.host==='media'?a.file:background.pathFor(a,url.host)
     if(!file)return new Response(null,{status:404})
     const range=req.headers.get('range')
-    return net.fetch(pathToFileURL(file).href,{headers:range?{Range:range}:{}})
+    const response=await net.fetch(pathToFileURL(file).href,{headers:range?{Range:range}:{}})
+    const headers=new Headers(response.headers)
+    headers.set('Access-Control-Allow-Origin','*')
+    return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
   })
   session.defaultSession.setPermissionCheckHandler((wc,permission,origin,d)=>trusted(wc)&&permission==='media'&&d.mediaType==='audio')
   session.defaultSession.setPermissionRequestHandler((wc,permission,cb,d)=>cb(!!(trusted(wc)&&permission==='media'&&d.mediaTypes?.length===1&&d.mediaTypes[0]==='audio')))
@@ -334,6 +337,8 @@ async function create(){
       return present(await importOne(file))
     }finally{await f.rm(raw,{force:true})}
   })
+  handle('trackMotion',(p,id,box)=>mediaTask(signal=>media.trackMotion(p,Array.from(files.values()),id,box,signal,
+    n=>report(n,100,'Tracking · '+n+'%'))))
   handle('matchSound',(reference,other)=>mediaTask(async signal=>{
     const [a,b]=entries([reference,other])
     return media.matchSound(a,b,signal)

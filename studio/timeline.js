@@ -97,6 +97,7 @@ function createTimeline(S){
     const d=t-l.start
     if(d<.04||l.len-d<.04)throw Error('Place the playhead inside the layer.')
     const next={...l,id:S.id(),start:t,len:l.len-d,offset:l.offset+(l.asset?d:0)}
+    S.motion.shift(next,d)
     l.len=d
     p.layers.splice(p.layers.indexOf(l)+1,0,next)
     inherit(p,l.id,next.id)
@@ -114,6 +115,7 @@ function createTimeline(S){
       const out=[]
       if(right>=.04-1e-7){
         const next={...l,start:start+insert,len:right,offset:l.offset+(l.asset?end-l.start:0)}
+        S.motion.shift(next,end-l.start)
         if(left>=.04-1e-7){next.id=S.id();inherit(p,l.id,next.id)}
         out.push(next)
       }
@@ -180,6 +182,7 @@ function createTimeline(S){
     const next=c.type?p.layers.find(l=>l!==c&&lane(l)===lane(c)&&Math.abs(l.start-c.start-c.len)<1e-6):p.clips[p.clips.indexOf(c)+1]
     const matches=next&&next.type===c.type&&next.asset===c.asset&&next.text===c.text&&next.speed===c.speed&&next.off===c.off&&
       next.reverse===c.reverse&&next.freeze===c.freeze&&JSON.stringify(attributes(c))===JSON.stringify(attributes(next))
+    if(matches&&c.motion)throw Error('Use Compound to keep the keyframes on both pieces.')
     if(!matches||(c.type?c.asset&&Math.abs(next.offset-c.offset-c.len)>1e-6:
       next.transition!=='Cut'||Math.abs(c.reverse?c.in-next.out:next.in-c.out)>1e-6))
       throw Error('Join needs matching adjacent pieces of one source. Use Compound for different clips.')
@@ -194,6 +197,7 @@ function createTimeline(S){
     if(c.type){
       if(edge==='in'){
         const d=S.clamp(delta,Math.max(-c.start,c.asset?-c.offset:-c.start),c.len-.04)
+        S.motion.shift(c,d)
         c.start+=d;c.len-=d
         if(c.asset)c.offset+=d
       }else c.len=S.clamp(c.len+delta,.04,a&&a.type!=='image'?a.duration-c.offset:86400)
@@ -203,6 +207,7 @@ function createTimeline(S){
     const max=c.freeze!=null||a.type==='image'?3600:a.duration
     if((edge==='in')!==!!c.reverse)c.in=S.clamp(c.in+delta*c.speed*(c.reverse?-1:1),0,c.out-.04)
     else c.out=S.clamp(c.out+delta*c.speed*(c.reverse?-1:1),c.in+.04,max)
+    if(edge==='in')S.motion.shift(c,x.end-x.start-S.span(c))
     if(p.edit?.ripple){
       const diff=S.duration(p)-before
       const start=edge==='in'?x.start:x.end+Math.min(0,diff)
@@ -223,6 +228,7 @@ function createTimeline(S){
     const pos=c.reverse?c.out-(t-x.start)*c.speed:c.in+(t-x.start)*c.speed
     S.split(p,t)
     const still={...c,id:S.id(),in:0,out:len,freeze:pos,volume:0,fade:0,speed:1,transition:'Cut'}
+    if(still.motion)still.motion={...still.motion,keys:[S.motion.key(0,S.motion.sample(still.motion,t-x.start))]}
     delete still.reverse;delete still.stabilize
     p.clips.splice(x.i+1,0,still)
     inherit(p,c.id,still.id)
@@ -238,6 +244,7 @@ function createTimeline(S){
       const rows=Array.from({length:count},(_,i)=>{
         const j=c.reverse?count-1-i:i
         const x={...c,in:c.in+j*d,out:c.in+(j+1)*d,speed:+(from+(to-from)*i/(count-1)).toFixed(4),fade:0}
+        S.motion.shift(x,i*d/c.speed,c.speed/x.speed)
         if(i){x.id=S.id();x.transition='Cut';inherit(p,c.id,x.id)}
         return x
       })

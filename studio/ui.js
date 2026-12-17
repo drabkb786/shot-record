@@ -158,7 +158,7 @@ props.addEventListener('change',e=>{
     if(!item.type&&['in','out'].includes(k)){
       const sign=item.reverse?-1:1
       S.timeline.trim(project,item,item.reverse?(k==='in'?'out':'in'):k,(v-item[k])*sign/item.speed,asset(item.asset))
-    }else if(k==='speed')S.timeline.retime(project,item,()=>item[k]=v)
+    }else if(k==='speed')S.timeline.retime(project,item,()=>{S.motion.shift(item,0,item.speed/v);item[k]=v})
     else item[k]=v
   })
 })

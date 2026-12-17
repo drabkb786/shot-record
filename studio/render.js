@@ -1,5 +1,6 @@
 'use strict'
 const S=require('./model')
+const motionWorker=require('./motion-worker')
 const {spawn}=require('node:child_process')
 const fs=require('node:fs')
 const f=fs.promises
@@ -124,7 +125,7 @@ async function matchSound(reference,other,signal){
     throw Error('No clear audio match. Use a shared clap or another cue and Align source.')
   return {offset:best.lag/100,score:best.score}
 }
-function graph(project,assets,pictures,mode){
+function graph(project,assets,pictures,mode,work='.'){
   const p=S.clean(project,assets),total=S.duration(p),gif=mode==='gif',proxy=mode==='preview'
   const window=p.edit?.only?S.timeline.range(p.edit):null
   const primary=S.timeline.state(p,'V1')
@@ -132,7 +133,7 @@ function graph(project,assets,pictures,mode){
   const [w,h]=S.dimensions(p,proxy?360:gif?Math.min(480,p.size):p.size)
   const fps=proxy?24:gif?15:p.fps
   const args=[...common,'-filter_complex_threads','3']
-  const nodes=[]
+  const nodes=[],jobs=[]
   let count=0,inputNo=0
   const add=(filter)=>{const label='n'+(++count);nodes.push(filter+'['+label+']');return '['+label+']'}
   const source=(file,still,from,len)=>{
@@ -155,6 +156,19 @@ function graph(project,assets,pictures,mode){
     return add(src+`asetpts=PTS-STARTPTS${pace}${fx},volume=${vol},apad,atrim=duration=${dec(len)}${fade('a',len,len,ramp)},asetpts=PTS-STARTPTS`)
   }
   const asset=id=>assets.find(a=>a.id===id)
+  function animated(row,len,settings,sw,sh,filter,phase=0){
+    const count=Math.max(1,Math.ceil((len-phase)*fps-.000001))
+    const decode=[...common,...settings,'-an','-vf',filter+',format=rgba','-fps_mode','passthrough','-frames:v',String(count),'-threads','2','-f','rawvideo','pipe:1']
+    jobs.push({row,sw,sh,count,args:decode,phase})
+    const idx=inputNo++
+    const pattern=path.join(work,row.id+'-%08d.png')
+    const still=row.type==='cover'||['title','caption'].includes(row.type)||row.type==='pip'&&asset(row.asset).type==='image'
+    const single=still&&row.motion.keys.length===1
+    if(single){jobs.at(-1).count=1;decode[decode.indexOf('-frames:v')+1]='1'}
+    if(single)args.push(...input,'-loop','1','-framerate',String(fps),'-t',dec(len+.1),'-i',pattern.replace('%08d','00000000'))
+    else args.push(...input,'-framerate',String(fps),'-f','image2','-start_number','0','-i',pattern)
+    return `[${idx}:v:0]`
+  }
   const pairs=[]
   let elapsed=0,frames=0,reverseBytes=0
   const parts=S.sequence(p)
@@ -169,6 +183,7 @@ function graph(project,assets,pictures,mode){
       reverseBytes+=S.timeline.reverseBytes(c,a)
       if(reverseBytes>S.timeline.reverseBudget)throw Error('Reverse would buffer too many frames. Shorten the reversed clips or use a smaller source.')
     }
+    const startArgs=args.length
     const idx=source(a.file,a.type==='image',held?c.freeze:c.in,held?.25:c.out-c.in)
     const bw=even(w*(1-2*p.padding)),bh=even(h*(1-2*p.padding))
     const [light,contrast,sat]=S.looks[c.look]
@@ -189,6 +204,11 @@ function graph(project,assets,pictures,mode){
       vf+=`,colorbalance=rm=${r}:bm=${-r},format=yuv420p`
     }
     vf+=`,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x${p.matte.slice(1)},tpad=stop_mode=clone:stop_duration=${dec(len)},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
+    if(c.motion&&!primary.hidden){
+      const filter=vf.slice(vf.indexOf(']')+1)
+      const stream=animated(c,len,args.slice(startArgs),w,h,filter)
+      vf=stream+`format=yuv420p,setsar=1,fps=${fps},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
+    }
     if(primary.hidden)vf+=`,drawbox=color=0x${p.matte.slice(1)}:t=fill`
     pairs.push(add(vf+fade('',len,len,c.fade)))
     if(!gif)pairs.push(audio(a.audio&&!held&&!primary.muted&&c.volume?idx:null,len,c.volume,c.speed,c.fade,c.audioFx,c.reverse))
@@ -221,7 +241,43 @@ function graph(project,assets,pictures,mode){
     const on=`enable='gte(t,${at})*lt(t,${until})'`
     const width=even(w*l.w),height=even(h*l.h)
     const x=Math.round(S.clamp(w*l.x-width/2,0,w-width)),y=Math.round(S.clamp(h*l.y-height/2,0,h-height))
-    if(l.type==='adjust'){
+    if(l.motion&&l.opacity){
+      const first=Math.ceil(l.start*fps-.000001),phase=first/fps-l.start
+      let settings=[],sw=1,sh=1
+      if(l.type==='pip'){
+        const a=asset(l.asset),turned=a.rotation%180!==0
+        const rw=turned?a.height:a.width,rh=turned?a.width:a.height
+        const scale=Math.min(1,Math.max(w,h)*1.5/Math.max(rw,rh))
+        sw=even(rw*scale);sh=even(rh*scale)
+        settings=[...input]
+        if(a.type==='image')settings.push('-loop','1','-framerate',String(fps))
+        else if(l.offset+phase>0)settings.push('-ss',dec(l.offset+phase))
+        settings.push('-t',dec(len+.1),'-i',a.file)
+      }else if(l.type!=='cover'){
+        sw=w;sh=h
+        if(!pictures[l.id])throw Error('Title could not be rendered.')
+        settings=[...input,'-loop','1','-framerate',String(fps),'-i',pictures[l.id]]
+      }
+      const stream=animated(l,len,settings,sw,sh,`setpts=PTS-STARTPTS,fps=${fps},scale=${sw}:${sh},tpad=stop_mode=clone:stop_duration=${dec(len)}`,phase)
+      if(l.motion.blend==='Normal'){
+        const lay=add(stream+`format=rgba,setsar=1,setpts=PTS-STARTPTS+${first}/${fps}/TB`)
+        video=add(video+lay+`overlay=0:0:format=rgb:repeatlast=0:eof_action=pass:${on},format=yuv420p`)
+      }else{
+        const id='mix'+count
+        nodes.push(video+`fps=${fps},format=gbrp,split[${id}b][${id}c]`)
+        nodes.push(stream+`format=rgba,tpad=start_mode=clone:start=${first},split[${id}v][${id}a]`)
+        const color=add(`[${id}v]format=gbrp`),mask=add(`[${id}a]alphaextract,format=gray`)
+        const mixed=add(`[${id}b]${color}blend=all_mode=${l.motion.blend.toLowerCase()}`)
+        const over=add(mixed+mask+'alphamerge')
+        video=add(`[${id}c]${over}overlay=0:0:format=rgb:${on},format=yuv420p`)
+      }
+      const a=asset(l.asset)
+      if(!gif&&a?.audio&&l.volume){
+        const idx=source(a.file,false,l.offset,len)
+        const sound=audio(idx,len,l.volume,1,l.fade,l.audioFx)
+        tracks.push(add(`${sound}adelay=${Math.round(l.start*1000)}:all=1`))
+      }
+    }else if(l.type==='adjust'){
       video=add(`${video}eq=brightness=${dec(l.light-1)}:contrast=${l.contrast}:saturation=${l.sat}:${on}`)
     }else if(l.type==='cover'){
       video=add(`${video}drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=0x${l.color.slice(1)}@${l.opacity}:t=fill:${on}`)
@@ -265,7 +321,7 @@ function graph(project,assets,pictures,mode){
   }
   if(args.join(' ').length>28000)throw Error('Too many long file paths for a Windows command. Export a shorter sequence first.')
   const encoding=gif?['-loop','0']:['-map','[mix]','-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
-  return {args,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
+  return {args,jobs,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
 }
 async function render(p,assets,pictures,mode,dest,signal,progress){
   const work=await f.mkdtemp(path.join(require('node:os').tmpdir(),'noway-edit-'))
@@ -280,11 +336,16 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
       files[l.id]=path.join(work,l.id+'.png')
       await f.writeFile(files[l.id],png)
     }
-    const spec=graph(p,assets,files,mode)
+    const spec=graph(p,assets,files,mode,work)
+    const pre=spec.jobs.length?55:0
+    if(pre){
+      const {jobs,w,h,fps}=spec
+      await motionWorker.task({motionJob:'prepare',jobs,w,h,fps,work,matte:p.matte,exe:exe('ffmpeg')},signal,n=>progress(Math.round(n*pre/100)))
+    }
     const script=path.join(work,'render.txt')
     await f.writeFile(script,spec.filters)
     await run('ffmpeg',[...spec.args,'-/filter_complex',script,'-map','[final]',...spec.encoding,'-t',dec(spec.total),'-progress','pipe:1',tmp],
-      {signal,onProgress:seconds=>progress(Math.min(98,Math.round(98*seconds/spec.total)))})
+      {signal,onProgress:seconds=>progress(Math.min(98,pre+Math.round((98-pre)*seconds/spec.total)))})
     const check=await probe(tmp,signal)
     if(check.width!==spec.w||check.height!==spec.h||Math.abs(check.duration-spec.total)>.25+Math.min(1,p.clips.length/spec.fps)||
        (mode!=='gif'&&(!check.audio||check.codec!=='h264'||check.audioCodec!=='aac')))throw Error('The rendered streams did not match the requested output.')
@@ -301,4 +362,12 @@ async function render(p,assets,pictures,mode,dest,signal,progress){
     await f.rm(work,{recursive:true,force:true}).catch(()=>{})
   }
 }
-module.exports={matchSound,mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}
+async function trackMotion(p,assets,id,source,signal,progress){
+  const project=S.clean(p,assets)
+  const row=S.timeline.items(project).find(c=>c.id===id)
+  const a=assets.find(a=>a.id===row?.asset)
+  if(!a)throw Error('Tracking needs a video source.')
+  const request=require('./tracking').request(exe('ffmpeg'),a,project,id,source)
+  return motionWorker.task(request,signal,progress)
+}
+module.exports={trackMotion,matchSound,mediaTypes,imageTypes,probe,inspect,thumbnail,waveform,graph,render,run}

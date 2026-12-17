@@ -73,6 +73,7 @@ function mediaAt(item,a,pos,rate,volume,inUse){
       }
       if(!failed.has(a.id)){failed.add(a.id);notice('Live preview unavailable for '+a.name+'. Use Render preview to check the output.')}
     }
+    el.crossOrigin='anonymous'
     el.src=proxy||a.url
     players.set(key,el)
   }
@@ -105,8 +106,60 @@ function fitScreen(){
   canvas.style.width=canvas.width*k+'px'
   canvas.style.height=canvas.height*k+'px'
 }
+let motionSession=null
+const canvasBuffer=(w,h)=>{
+  const el=document.createElement('canvas')
+  el.width=w;el.height=h
+  return el
+}
+const motionRow=c=>motionSession?.id===c.id?{...c,motion:motionSession.draft}:c
+const motionSource=canvasBuffer(1,1),motionLayer=canvasBuffer(1,1)
+function sourceContext(w,h){
+  if(motionSource.width!==w||motionSource.height!==h){motionSource.width=w;motionSource.height=h}
+  const g=motionSource.getContext('2d',{willReadFrequently:true})
+  g.clearRect(0,0,w,h)
+  return g
+}
+function drawMotion(c,t,w,h){
+  const src=motionSource,sw=src.width,sh=src.height
+  const editing=motionSession?.id===c.id
+  try{
+    if(motionLayer.width!==w||motionLayer.height!==h){motionLayer.width=w;motionLayer.height=h}
+    const pixels=src.getContext('2d').getImageData(0,0,sw,sh).data
+    const out=Motion.raster(pixels,sw,sh,c,t,w,h,project.fps,editing&&motionSession.view==='Matte')
+    if(!c.type)Motion.flatten(out,project.matte)
+    motionLayer.getContext('2d').putImageData(new ImageData(out,w,h),0,0)
+    ctx.save()
+    if(c.type&&c.motion.blend!=='Normal')ctx.globalCompositeOperation=c.motion.blend.toLowerCase()
+    ctx.drawImage(motionLayer,0,0)
+    ctx.restore()
+    if(editing){
+      motionSession.source=src.getContext('2d').getImageData(0,0,sw,sh)
+      motionSession.matte=motionSession.view==='Matte'?new ImageData(out,w,h):null
+      motionSession.error=''
+    }
+  }catch(e){
+    if(editing)motionSession.error=e.message
+    else if(!failed.has(c.id)){failed.add(c.id);notice('Animation preview · '+e.message,true)}
+  }
+}
+function animateLayer(l,offset,w,h,inUse){
+  if(l.type==='pip'){
+    const source=asset(l.asset)
+    const elem=mediaAt(l,source,l.offset+offset,1,l.volume*fadeLevel(offset,l.len,l.fade),inUse)
+    if(!elem||!l.opacity)return
+    const rw=elem.videoWidth||elem.naturalWidth,rh=elem.videoHeight||elem.naturalHeight
+    const scale=Math.min(1,Math.max(w,h)*1.5/Math.max(rw,rh))
+    const sw=Math.max(2,Math.round(rw*scale/2)*2),sh=Math.max(2,Math.round(rh*scale/2)*2)
+    sourceContext(sw,sh).drawImage(elem,0,0,sw,sh)
+  }else if(l.type==='cover'){
+    const g=sourceContext(1,1)
+    g.fillStyle=l.color;g.fillRect(0,0,1,1)
+  }else caption(sourceContext(w,h),l,w,h)
+  drawMotion(l,offset,w,h)
+}
 function drawClip(part,w,h,inUse,mix){
-    const c=part.c,a=asset(c.asset),t=time-part.start
+    const c=motionRow(part.c),a=asset(c.asset),t=time-part.start
     const opacity=fadeLevel(t,S.span(c),c.fade)
     const track=S.timeline.state(project,'V1')
     const pos=c.freeze??(c.reverse?c.out-t*c.speed-1/project.fps:c.in+t*c.speed)
@@ -120,20 +173,23 @@ function drawClip(part,w,h,inUse,mix){
       ctx.restore()
     }
     if(el){
+      const target=c.motion?sourceContext(w,h):ctx
+      if(c.motion){target.fillStyle=project.matte;target.fillRect(0,0,w,h)}
       const sw=el.videoWidth||el.naturalWidth,sh=el.videoHeight||el.naturalHeight
       const rotated=c.rotate%180!==0
       const W=rotated?sh:sw,H=rotated?sw:sh
       const bw=w*(1-2*project.padding),bh=h*(1-2*project.padding)
       const k=(c.fit==='Fill'?Math.max:Math.min)(bw/W,bh/H)
       const cw=Math.min(bw,W*k),ch=Math.min(bh,H*k)
-      ctx.save()
-      ctx.beginPath();ctx.rect((w-cw)/2,(h-ch)/2,cw,ch);ctx.clip()
-      ctx.translate(w/2+(W*k*(c.zoom-1))*(.5-c.fx),h/2+(H*k*(c.zoom-1))*(.5-c.fy))
-      ctx.scale(c.flip?-1:1,1);ctx.rotate(c.rotate*Math.PI/180)
+      target.save()
+      target.beginPath();target.rect((w-cw)/2,(h-ch)/2,cw,ch);target.clip()
+      target.translate(w/2+(W*k*(c.zoom-1))*(.5-c.fx),h/2+(H*k*(c.zoom-1))*(.5-c.fy))
+      target.scale(c.flip?-1:1,1);target.rotate(c.rotate*Math.PI/180)
       const [light,contrast,sat]=S.looks[c.look]
-      ctx.filter=`brightness(${c.light*light}) contrast(${c.contrast*contrast}) saturate(${c.sat*sat})`+(c.look==='Warm'||c.look==='Vintage'?' sepia(.24)':c.look==='Cool'?' hue-rotate(12deg)':'')
-      ctx.drawImage(el,-sw*k*c.zoom/2,-sh*k*c.zoom/2,sw*k*c.zoom,sh*k*c.zoom)
-      ctx.restore()
+      target.filter=`brightness(${c.light*light}) contrast(${c.contrast*contrast}) saturate(${c.sat*sat})`+(c.look==='Warm'||c.look==='Vintage'?' sepia(.24)':c.look==='Cool'?' hue-rotate(12deg)':'')
+      target.drawImage(el,-sw*k*c.zoom/2,-sh*k*c.zoom/2,sw*k*c.zoom,sh*k*c.zoom)
+      target.restore()
+      if(c.motion)drawMotion(c,t,w,h)
       if(opacity<1){ctx.fillStyle='rgba(0,0,0,'+(1-opacity)+')';ctx.fillRect(0,0,w,h)}
     }
 
@@ -163,9 +219,11 @@ function draw(){
   ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
   if(part){
     drawScene(part,w,h,inUse)
-    for(const l of S.timeline.program(project)){
+    for(const original of S.timeline.program(project)){
+      const l=motionRow(original)
       const offset=time-l.start
       if(offset<0||offset>=l.len)continue
+      if(l.motion){animateLayer(l,offset,w,h,inUse);continue}
       const bw=w*l.w,bh=h*l.h,x=S.clamp(w*l.x-bw/2,0,w-bw),y=S.clamp(h*l.y-bh/2,0,h-bh)
       ctx.save()
       if(l.type==='title'||l.type==='caption')caption(ctx,l,w,h)
@@ -193,6 +251,7 @@ function draw(){
       ctx.restore()
     }
   }
+  motionSession?.refresh()
   for(const [id,el] of players)if(!inUse.has(id)){
     el.pause?.()
     if(players.size>14){el.removeAttribute('src');el.load?.();players.delete(id)}

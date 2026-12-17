@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('studioAPI',{
   history:startup=>request('history',startup),
   restore:(key,remove)=>request('restore',key,remove),
   subtitle:(action,data)=>request('subtitle',action,data),
+  trackMotion:(p,id,box)=>request('trackMotion',p,id,box),
   matchSound:(a,b)=>request('matchSound',a,b),
   export:(p,pictures,mode)=>request('export',p,pictures,mode),
   cancel:()=>request('cancel'),
