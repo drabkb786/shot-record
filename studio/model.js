@@ -1,5 +1,6 @@
 'use strict'
 const Studio = (() => {
+  const fx=typeof module!=='undefined'?require('./fx'):Fx
   const grade=typeof module!=='undefined'?require('./grade'):Grade
   const motion=typeof module!=='undefined'?require('./motion'):Motion
   const clamp = (n,a,b) => Math.min(b,Math.max(a,n))
@@ -12,7 +13,7 @@ const Studio = (() => {
   const sizes = [1080,720,1440,2160,480]
   const ratios = ['16:9','9:16','1:1','4:3','4:5','21:9']
   const speed = [1,0.25,0.5,0.75,1.25,1.5,2,3,4]
-  const transitions=['Cut','Dissolve','Wipe left','Wipe right','Slide left','Circle']
+  const transitions=['Cut','Dissolve','Wipe left','Wipe right','Slide left','Circle',...fx.transitions.map(p=>p.name)]
   const audioFx=['Original','Reduce noise','Speech','Podcast']
   const filters = ['Original','Vivid','Cinema','Noir','Warm','Cool','Vintage']
   const looks = {
@@ -49,8 +50,10 @@ const Studio = (() => {
     const held=Number.isFinite(c.freeze)&&a.type==='video'
     const max=held||a.type==='image'?3600:a.duration
     const begin=val(c.in,0,0,Math.max(0,max-.04))
-    return {id:c.id||id(),...(c.grade?{grade:grade.clean(c.grade)}:{}),...(c.motion?{motion:motion.clean(c.motion)}:{}),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
-      transition:pick(c.transition,transitions),blend:val(c.blend,.5,.15,3),audioFx:pick(c.audioFx,audioFx),
+    const spec=fx.byName.get(c.transition)
+    const cutFx=spec?fx.clean({...c.cutFx,id:spec.id,seconds:c.blend??c.cutFx?.seconds},'transition'):null
+    return {id:c.id||id(),...(cutFx?{cutFx}:{}),...(c.vfx?{vfx:fx.stack(c.vfx)}:{}),...(c.grade?{grade:grade.clean(c.grade)}:{}),...(c.motion?{motion:motion.clean(c.motion)}:{}),asset:a.id,in:begin,out:val(c.out,a.type==='image'?5:max,begin+.04,max),
+      transition:pick(c.transition,transitions),blend:cutFx?.seconds??val(c.blend,.5,.15,3),audioFx:pick(c.audioFx,audioFx),
       ...(held?{freeze:clamp(c.freeze,0,Math.max(0,a.duration-.04))}:{}),
       ...(c.reverse&&!held&&a.type==='video'?{reverse:true}:{}),
       ...(c.stabilize&&!held&&a.type==='video'?{stabilize:true}:{}),
@@ -61,9 +64,10 @@ const Studio = (() => {
   }
   function layer(type,start,opts={}) {
     if (!['title','caption','music','pip','blur','cover','zoom','adjust'].includes(type)) throw Error('Unsupported layer')
+    if(opts.vfx&&type!=='pip')throw Error('Effects require a video or picture.')
     if(opts.grade&&(!grade.supported({type})||type==='adjust'&&grade.spatial(opts.grade)))throw Error('Apply grain and vignette directly to a video or image.')
     if(opts.motion&&!motion.supported({type}))throw Error('Animation is unavailable on this layer.')
-    return {id:opts.id||id(),...(opts.grade?{grade:grade.clean(opts.grade)}:{}),...(opts.motion?{motion:motion.clean(opts.motion)}:{}),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
+    return {id:opts.id||id(),...(opts.vfx?{vfx:fx.stack(opts.vfx)}:{}),...(opts.grade?{grade:grade.clean(opts.grade)}:{}),...(opts.motion?{motion:motion.clean(opts.motion)}:{}),type,start:val(start,0,0,86400),len:val(opts.len,3,.04,86400),
       ...(type==='adjust'?{light:val(opts.light,1,.25,2),contrast:val(opts.contrast,1,.25,2),sat:val(opts.sat,1,0,2)}:{}),
       ...(type==='pip'&&opts.off?{off:true}:{}),
       ...(typeof opts.track==='string'&&(type==='music'?/^A[1-9]$/.test(opts.track):type==='pip'&&/^V[2-9]$/.test(opts.track))?{track:opts.track}:{}),
@@ -210,6 +214,7 @@ const Studio = (() => {
     const next=sequence(p)[part.i+1]
     if(t-part.start<2*part.blend||part.end-t<2*(next?.blend||0))throw Error('Split farther away from the transition or shorten it first.')
     const right={...c,id:id(),in:pos,transition:'Cut'}
+    delete right.cutFx
     if(c.reverse){right.in=c.in;right.out=pos;c.in=pos}
     else c.out=pos
     motion.shift(right,t-part.start)
@@ -241,6 +246,6 @@ const Studio = (() => {
       .map((l,i)=>`${i+1}\r\n${clock(l.start,'srt')} --> ${clock(Math.min(l.start+l.len,duration(p)),'srt')}\r\n${l.text}\r\n`).join('\r\n')
   }
   const timeline=(typeof module!=='undefined'?require('./timeline'):createTimeline)({motion,id,clamp,duration,at,sequence,layer,span,split})
-  return {grade,motion,timeline,takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
+  return {fx,grade,motion,timeline,takeTracks,appendTake,libraryData,libraryView,maxMedia,id,transitions,audioFx,blank,clip,layer,clean,at,sequence,span,duration,dimensions,split,clock,parseSrt,srt,clamp,rates,sizes,ratios,speed,filters,looks}
 })()
 if(typeof module!=='undefined')module.exports=Studio

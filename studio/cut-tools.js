@@ -177,6 +177,7 @@ const Cut=(()=>{
           if(!c.type)delete c.stabilize
           delete c.motion
           delete c.grade
+          delete c.vfx
           Object.assign(c,clipboard.values)
         }
         return

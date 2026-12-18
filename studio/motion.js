@@ -1,5 +1,6 @@
 'use strict'
 const Motion=(()=>{
+  const effects=typeof module!=='undefined'?require('./fx'):Fx
   const colorEngine=typeof module!=='undefined'?require('./grade'):Grade
   const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
   const limits={
@@ -74,6 +75,7 @@ const Motion=(()=>{
     return k
   }
   function shift(c,seconds,factor=1){
+    effects.shift(c,seconds,factor)
     if(c.motion)c.motion={...c.motion,keys:c.motion.keys.map(k=>({...k,t:(k.t-seconds)*factor}))}
     return c
   }
@@ -156,8 +158,9 @@ const Motion=(()=>{
   }
   function raster(src,sw,sh,c,t,w,h,fps,matte=false){
     const m=c.motion,box=layout(c,w,h,sw,sh)
-    const data=m.chroma.on?keyPixels(src,sw,sh,m.chroma):src
+    let data=m.chroma.on?keyPixels(src,sw,sh,m.chroma):src
     if(c.grade&&!matte)colorEngine.apply(data,sw,sh,c.grade,t)
+    if(!matte&&c.vfx)data=effects.apply(data,sw,sh,c.vfx,t)
     const count=m.shutter&&m.keys.length>1?5:1
     const out=new Uint8ClampedArray(w*h*4)
     const accum=count>1?new Float32Array(out.length):null

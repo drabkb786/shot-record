@@ -323,6 +323,20 @@ async function create(){
     try{return await media.stillFrame(files.get(id),pos,controller.signal)}
     finally{if(frameRead===controller)frameRead=null}
   })
+  handle('fxPreset',async(action,doc)=>{
+    if(action==='open'){
+      const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Noway effect or transition',extensions:['nfx']}]})
+      if(r.canceled)return
+      const file=local(r.filePaths[0])
+      if(path.extname(file).toLowerCase()!=='.nfx')throw Error('Choose an .nfx preset.')
+      return S.fx.preset(JSON.parse(await read(file,32768)))
+    }
+    if(action!=='save')throw Error('Unknown preset operation.')
+    const data=S.fx.preset(doc),file=await choose(data.kind==='effect'?'Effect stack':'Transition','nfx')
+    if(!file)return
+    await f.writeFile(file,JSON.stringify(data),{flag:'wx'})
+    return true
+  })
   handle('look',async(action,grade)=>{
     if(action==='open'){
       const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Noway looks and 3D LUTs',extensions:['nlook','cube']}]})

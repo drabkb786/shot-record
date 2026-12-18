@@ -16,6 +16,8 @@ node tests/studio/motion.cjs
 if ($LASTEXITCODE) { throw "Motion and tracking tests failed" }
 node tests/studio/grade.cjs
 if ($LASTEXITCODE) { throw "Color grading tests failed" }
+node tests/studio/fx.cjs
+if ($LASTEXITCODE) { throw "Effects and transitions tests failed" }
 node tests/studio/take.cjs
 if ($LASTEXITCODE) { throw "Recording import tests failed" }
 node tests/studio/library.cjs

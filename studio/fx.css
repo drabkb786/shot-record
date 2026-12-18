@@ -1,0 +1,64 @@
+.fxBtn{background:linear-gradient(110deg,#482e4e,#322949);color:#f6d6fc}
+.fxBtn:hover{background:#543464}
+dialog:has(#fxPanel){width:min(1310px,97vw);height:min(820px,95vh);max-height:96vh;overflow:hidden;padding:0;background:#191a22}
+dialog:has(#fxPanel) #dialogBody{height:100%}
+#fxPanel{display:grid;height:100%;grid-template-rows:56px minmax(0,1fr) 36px}
+#fxPanel .chip{font-size:12px;padding:7px 10px}
+#fxPanel .chip.on{background:#3a3259;color:#e6dcff;border:1px solid #8271be}
+#fxPanel .chip:hover{background:#424250}
+#fxPanel .mHeading span{max-width:26%}
+#fxBody{display:grid;grid-template-columns:clamp(252px,23vw,310px) minmax(0,1fr) clamp(244px,22vw,300px);min-height:0}
+.fxRow{display:flex;align-items:center;gap:7px;min-width:0}
+#fxPanel .scroll{min-width:0;scrollbar-gutter:stable}
+#fxLibrary{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:10px;min-height:0;padding:13px 12px 10px;border-right:1px solid #323440}
+#fxLibrary .fxTabs button{flex:1;padding-inline:3px}
+#fxLibrary .fxTabs button:last-child{flex:1.25}
+#fxLibrary [data-fx=liked]{font-size:16px;padding:4px 10px;color:#fed074}
+#fxCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;padding:1px 3px 2px 0}
+.fxTile{position:relative;min-width:0;overflow:hidden;background:#23252f;border-radius:9px;border:1px solid #343642}
+.fxTile:hover{border-color:#82799b}
+.fxTile.selected{background:#393253;border-color:#b29cff}
+.fxPick{width:100%;padding:0 0 8px;display:block;text-align:left}
+.fxPick span,.fxPick small{display:block;overflow:hidden;text-overflow:ellipsis;margin:4px 7px 0;font-size:12px}
+.fxPick small{margin-top:1px;font-size:11px;color:#b4b7c9;font-weight:400}
+.fxPick canvas{display:block;width:100%;aspect-ratio:16/9;margin-bottom:6px}
+.fxStar{position:absolute;right:4px;top:4px;background:#10111acf;padding:0;width:23px;height:23px;border-radius:50%;font-size:16px}
+.fxStar:hover,.fxStar.saved{background:#10111ae0;color:#ffc758}
+.fxPages{justify-content:space-between;font-variant-numeric:tabular-nums;color:#b8bacd;font-size:12px}
+#fxCenter{min-width:0;min-height:0;display:grid;grid-template-rows:32px minmax(0,1fr) 36px 116px;gap:11px;padding:14px 16px;background:#111219}
+#fxName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#fxStage{display:flex;align-items:center;justify-content:center;background:#07080d;border-radius:10px;border:1px solid #2b2d37;overflow:hidden;min-width:0;min-height:0}
+#fxImage{max-width:100%;max-height:100%;display:block}
+#fxTime input{flex:1;min-width:0}
+#fxClock{font-size:11px;font-variant-numeric:tabular-nums;color:#c4c6da;white-space:nowrap}
+#fxStrip{padding:9px 12px;background:#1c1e28;border-radius:10px;border:1px solid #30333f}
+#fxStrip p{margin:8px 0 0;font-size:11px;color:#babbca}
+.fxSlots{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:7px}
+.fxSlots span{color:#adadc0;font-size:12px}
+.fxJoin{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin-top:6px;font-size:12px}
+.fxJoin span{background:#364b66;color:#cde3ff;padding:7px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:6px 0 0 6px}
+.fxJoin span:last-child{background:#57436f;color:#f2dcff;border-radius:0 6px 6px 0;text-align:right}
+#fxActual{padding:7px 12px;background:#c1abff;color:#1c1630}
+#fxSettings{border-left:1px solid #323440;padding:14px 15px;min-height:0}
+#fxSettings h3{font-size:14px;margin:8px 0}
+#fxSettings p{color:#a9abbf;font-size:12px;line-height:1.55}
+#fxSettings .fxEdit{margin:9px 0 3px;gap:5px}
+#fxSettings .fxEdit button{padding-inline:7px;flex:1}
+.fxField,.fxPickValue{display:grid;align-items:center;grid-template-columns:1fr 78px;gap:7px 6px;padding:8px 0;color:#c2c5d6;font-size:12px}
+.fxField input[type=range]{grid-column:1/-1}
+#fxPanel .fxField input[type=number],#fxPanel .fxPickValue select{padding:5px 6px}
+.fxPickValue{grid-template-columns:1fr 102px}
+#fxPanel #fxStatus{display:flex;align-items:center;border-top:1px solid #333440;padding:0 17px;font-size:12px;color:#c0c2d4;overflow:auto}
+@media(max-width:1080px),(max-height:700px){
+  #fxPanel{grid-template-rows:47px minmax(0,1fr) 34px}
+  #fxPanel .chip{font-size:11px;padding:6px 7px}
+  #fxBody{grid-template-columns:241px minmax(0,1fr) 221px}
+  #fxLibrary{padding:8px;gap:7px}
+  #fxCenter{grid-template-rows:29px minmax(0,1fr) 31px 105px;gap:6px;padding:8px}
+  #fxSettings{padding:9px}
+  #fxSettings .fxEdit button{padding-inline:4px}
+  #fxStrip{padding:7px}
+  #fxPanel #fxStatus{font-size:11px}
+  .fxField{padding:6px 0}
+  #fxClock{font-size:10px}
+}

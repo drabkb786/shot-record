@@ -81,7 +81,7 @@ function renderBin(){
       (assets.filter(a=>a.audio).length>60?btn('allAudio','Browse all sources with sound','','secondary wide'):'')+
       '<div class="binItems">'+assets.filter(a=>a.audio).slice(0,60).map(a=>libraryCard(a,view)).join('')+'</div><p>Use Audio on a video to add its sound as a separate track. Mute the original clip to avoid echo.</p>'
   }else{
-    bin.innerHTML=option('grade','Color grading','Match shots, shape curves and inspect scopes.','sliders')+option('motion','Motion & keying','Keyframes, masks, tracking and green screen.','fx')+option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
+    bin.innerHTML=option('fxStudio','Effects & transitions','Browse presets, blend shots and build a stack.','fx')+option('grade','Color grading','Match shots, shape curves and inspect scopes.','sliders')+option('motion','Motion & keying','Keyframes, masks, tracking and green screen.','fx')+option('adjust','Adjustment layer','Time color changes across multiple clips.','sliders')+option('zoomFx','Focus zoom','Magnify a selected part of the picture.','zoom')+
       option('autoZoom','Zoom on clicks','Use click positions from a tracked take.','fx')+
       option('blur','Blur area','Soften a rectangular area.','frame')+
       option('cover','Solid cover','Hide an area under a color block.','pip')+
@@ -113,7 +113,7 @@ function inspector(){
     props.innerHTML=group(escaped(src.name),num('in','Start (s)',0,item.out-.04)+num('out','End (s)',item.in+.04,item.freeze!=null||src.type==='image'?3600:src.duration)+
       choice('speed','Speed',[...new Set([...S.speed,item.speed])],'×')+num('fade','Fade (s)',0,4,.1)+
       `<div class="row">${btn('left','Earlier','back','secondary tight')+btn('right','Later','next','secondary tight')}</div>`)+
-      (project.clips.indexOf(item)>0?group('Transition in',choice('transition','Style',S.transitions)+(item.transition==='Cut'?'':num('blend','Length (s)',.15,3,.05)+'<p>Overlaps up to half of each clip. Clips shorter than 0.24 s use a cut.</p>')):'')+
+      (project.clips.indexOf(item)>0?group('Transition in',choice('transition','Style',item.cutFx?[...S.transitions.slice(0,6),item.transition]:S.transitions.slice(0,6))+btn('fxCut','Browse transitions','fx','secondary tight')+(item.transition==='Cut'?'':num('blend','Length (s)',.15,3,.05)+'<p>Overlaps up to half of each clip. Clips shorter than 0.24 s use a cut.</p>')):'')+
       (src.audio?group('Audio',sound()):'')+
       group('Transform',choice('fit','Size',['Fit','Fill'])+choice('rotate','Rotation',[0,90,180,270],'°')+range('zoom','Zoom',1,4)+
         range('fx','Focus X',0,1)+range('fy','Focus Y',0,1)+btn('flip',item.flip?'Undo mirror':'Mirror horizontally','frame','secondary tight'))+
@@ -139,6 +139,8 @@ function inspector(){
     btn('motion','Motion & keying'+(row.motion?' · '+row.motion.keys.length+' ◆':''),'fx','motionBtn'))
   if(Grade.supported(row)&&Cut.picks().length===1)props.insertAdjacentHTML('afterbegin',
     btn('grade','Color grading'+(row.grade?' · Applied':''),'sliders','motionBtn gradeBtn'))
+  if(Fx.supported(row)&&Cut.picks().length===1)props.insertAdjacentHTML('afterbegin',
+    btn('fxStudio','Effects & transitions'+(row.vfx?.length?' · '+row.vfx.length:''),'fx','motionBtn fxBtn'))
   props.scrollTop=prior
 }
 let beforeInput
@@ -162,7 +164,9 @@ props.addEventListener('change',e=>{
     if(!item.type&&['in','out'].includes(k)){
       const sign=item.reverse?-1:1
       S.timeline.trim(project,item,item.reverse?(k==='in'?'out':'in'):k,(v-item[k])*sign/item.speed,asset(item.asset))
-    }else if(k==='speed')S.timeline.retime(project,item,()=>{S.motion.shift(item,0,item.speed/v);item[k]=v})
+    }else if(k==='transition'){delete item.cutFx;item.transition=v}
+    else if(k==='blend'){item.blend=S.clamp(v,.15,3);if(item.cutFx)item.cutFx.seconds=item.blend}
+    else if(k==='speed')S.timeline.retime(project,item,()=>{S.motion.shift(item,0,item.speed/v);item[k]=v})
     else item[k]=v
   })
 })
@@ -310,7 +314,7 @@ function timeline(){
       }
       if(c.motion&&!compound)body+=c.motion.keys.filter(k=>k.t>=0&&k.t<end-start).map(k=>
         `<i class="motionDot" style="left:${k.t*scale}px"></i>`).join('')
-      const name=compound?'◇  Sequence · '+compound+' clips':(c.off?'Off · ':c.reverse?'Reverse · ':c.freeze!=null?'Hold · ':c.stabilize?'Stabilized · ':'')+(blend?c.transition+' · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
+      const name=compound?'◇  Sequence · '+compound+' clips':(c.off?'Off · ':c.reverse?'Reverse · ':c.freeze!=null?'Hold · ':c.stabilize?'Stabilized · ':'')+(blend?c.transition+' · ':'')+(Fx.active(c)?'FX · ':'')+(a?.name||(['title','caption'].includes(c.type)?c.text:label[c.type]))
       blocks+=`<div data-item="${c.id}" class="block ${key} ${compound?'compound':''} ${c.off?'off':''} ${picks.has(c.id)?'selected':''}" title="${escaped(name)} · ${S.clock(end-start)}" style="left:${leftEdge+start*scale}px;width:${Math.max(4,width)}px;height:${height-4}px;top:${row*height+3}px"><em data-edge="in"></em>${body}<span class="clipName">${escaped(name)}${c.speed&&c.speed!==1?' · '+c.speed+'×':''}</span><em data-edge="out"></em></div>`
     }
     html+=`<div class="lane ${key} ${state.locked?'locked':''} ${state.hidden?'dim':''}" data-lane="${track}" style="height:${Math.max(1,ends.length)*height+3}px"><label>${Cut.controls(track)}</label>${blocks||(!total&&key==='video'?'<div class="ghost">Drop a video or image here</div>':'')}</div>`
@@ -587,6 +591,7 @@ async function action(key,b){
     })
     case 'undo':return historyStep(true)
     case 'redo':return historyStep(false)
+    case 'fxStudio':case 'fxCut':return FxPanel.open(key==='fxCut')
     case 'grade':return GradePanel.open()
     case 'motion':return MotionPanel.open()
     case 'editTools':case 'track':case 'addVideo':case 'addAudio':case 'snap':case 'ripple':case 'markIn':case 'markOut':
@@ -639,7 +644,8 @@ document.addEventListener('keydown',e=>{
   if(key){e.preventDefault();action(key).catch(e=>notice(e.message))}
 })
 modal.oncancel=e=>{
-  if(gradeSession){e.preventDefault();gradeSession.cancel()}
+  if(fxSession){e.preventDefault();fxSession.cancel()}
+  else if(gradeSession){e.preventDefault();gradeSession.cancel()}
   else if(motionSession){e.preventDefault();motionSession.cancel()}
   else if(rendering||mediaBusy)e.preventDefault()
   else dismiss()

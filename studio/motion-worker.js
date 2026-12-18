@@ -4,6 +4,7 @@ const {spawn}=require('node:child_process')
 const f=require('node:fs/promises')
 const {deflateSync,crc32}=require('node:zlib')
 const M=require('./motion')
+const G=require('./grade'),Fx=require('./fx')
 const path=require('node:path')
 function chunk(tag,data){
   const out=Buffer.allocUnsafe(data.length+12)
@@ -59,16 +60,33 @@ async function frames(exe,args,bytes,signal,consume){
 async function prepare({jobs,exe,w,h,fps,work,matte},signal){
   const total=jobs.reduce((n,j)=>n+j.count,0)
   let done=0,last=-1
-  for(const {row,sw,sh,count,args,phase} of jobs){
+  function composite(data,row,t,sw,sh){
+    const image=row.motion?M.raster(data,sw,sh,row,t,w,h,fps):Fx.apply(G.apply(data,w,h,row.grade,t),w,h,row.vfx,t)
+    if(!row.type)M.flatten(image,matte)
+    return image
+  }
+  for(const {row,sw,sh,count,args,phase,sides,duration} of jobs){
     const save=async(data,i)=>{
       if(signal.aborted)throw Error('Cancelled')
-      const image=row.motion?M.raster(data,sw,sh,row,i/fps+phase,w,h,fps):require('./grade').apply(data,w,h,row.grade,i/fps+phase)
-      if(!row.type)M.flatten(image,matte)
+      let image
+      if(sides){
+        const [a,b]=sides.map(({row,at,len},k)=>{
+          const t=i/fps+at
+          const out=composite(data.subarray(k*w*h*4,(k+1)*w*h*4),row,t,w,h)
+          const ramp=Math.min(len/2,row.fade)
+          if(ramp){
+            const mix=Math.max(0,Math.min(1,t/ramp,(len-t)/ramp))
+            for(let j=0;j<out.length;j+=4)for(let c=0;c<3;c++)out[j+c]*=mix
+          }
+          return out
+        })
+        image=Fx.cross(a,b,w,h,row.cutFx,(i/fps+phase)/duration)
+      }else image=composite(data,row,i/fps+phase,sw,sh)
       const file=path.join(work,row.id+'-'+String(i).padStart(8,'0')+'.png')
       const bytes=png(image,w,h)
       if(i%30===0){
         const space=await f.statfs(work)
-        if(space.bavail*space.bsize<bytes.length+64*1024*1024)throw Error('Low temporary disk space. Shorten the animation or lower the resolution.')
+        if(space.bavail*space.bsize<bytes.length+64*1024*1024)throw Error('Low temporary disk space. Shorten the effect or lower the resolution.')
       }
       await f.writeFile(file,bytes,{flag:'wx'})
       const value=Math.floor(100*++done/total)

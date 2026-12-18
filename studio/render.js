@@ -176,13 +176,13 @@ function graph(project,assets,pictures,mode,work='.'){
     const idx=inputNo++
     const pattern=path.join(work,row.id+'-%08d.png')
     const still=row.type==='cover'||['title','caption'].includes(row.type)||row.type==='pip'&&asset(row.asset).type==='image'
-    const single=(still||!row.type&&(asset(row.asset).type==='image'||row.freeze!=null))&&(!row.motion||row.motion.keys.length===1)&&!row.grade?.grain
+    const single=!S.fx.active(row)&&(still||!row.type&&(asset(row.asset).type==='image'||row.freeze!=null))&&(!row.motion||row.motion.keys.length===1)&&!row.grade?.grain
     if(single){jobs.at(-1).count=1;decode[decode.indexOf('-frames:v')+1]='1'}
     if(single)args.push(...input,'-loop','1','-framerate',String(fps),'-t',dec(len+.1),'-i',pattern.replace('%08d','00000000'))
     else args.push(...input,'-framerate',String(fps),'-f','image2','-start_number','0','-i',pattern)
     return `[${idx}:v:0]`
   }
-  const pairs=[]
+  const pairs=[],shots=[]
   let elapsed=0,frames=0,reverseBytes=0
   const parts=S.sequence(p)
   const straight=!parts.some(x=>x.blend)
@@ -217,12 +217,14 @@ function graph(project,assets,pictures,mode,work='.'){
       vf+=`,colorbalance=rm=${r}:bm=${-r},format=yuv420p`
     }
     vf+=`,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:color=0x${p.matte.slice(1)},tpad=stop_mode=clone:stop_duration=${dec(len)},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
-    if((c.motion||S.grade.spatial(c.grade))&&!primary.hidden){
+    shots.push({row:c,settings:args.slice(startArgs),filter:vf.slice(vf.indexOf(']')+1),len})
+    const processed=c.motion||S.grade.spatial(c.grade)||S.fx.active(c)
+    if(processed&&!primary.hidden){
       const filter=vf.slice(vf.indexOf(']')+1)
       const stream=animated(c,len,args.slice(startArgs),w,h,filter)
       vf=stream+`format=yuv420p,setsar=1,fps=${fps},trim=duration=${dec(len)},setpts=PTS-STARTPTS`
     }
-    if(c.grade&&!c.motion&&!S.grade.spatial(c.grade)&&!primary.hidden)vf+=lut(c.grade)
+    if(c.grade&&!processed&&!primary.hidden)vf+=lut(c.grade)
     if(primary.hidden)vf+=`,drawbox=color=0x${p.matte.slice(1)}:t=fill`
     pairs.push(add(vf+fade('',len,len,c.fade)))
     if(!gif)pairs.push(audio(a.audio&&!held&&!primary.muted&&c.volume?idx:null,len,c.volume,c.speed,c.fade,c.audioFx,c.reverse))
@@ -242,11 +244,42 @@ function graph(project,assets,pictures,mode,work='.'){
       const index=part.i*stride
       const next=prep(pairs[index])
       const d=dec(part.blend)
-      video=add(video+next+(part.blend?`xfade=transition=${kinds[part.c.transition]}:duration=${d}:offset=${dec(part.start)}`:'concat=n=2:v=1:a=0'))
+      video=add(video+next+(part.blend?`xfade=transition=${kinds[part.c.transition]||'fade'}:duration=${d}:offset=${dec(part.start)}`:'concat=n=2:v=1:a=0'))
       if(!gif)sound=add(sound+pairs[index+1]+(part.blend?`acrossfade=d=${d}`:'concat=n=2:v=0:a=1'))
       if(part.i<parts.length-1)video=prep(video)
     }
     video=add(video+'format=yuv420p')
+    if(!primary.hidden)for(const part of parts){
+      if(!part.blend||!part.c.cutFx)continue
+      const first=Math.ceil(part.start*fps-.000001),end=Math.ceil((part.start+part.blend)*fps-.000001)
+      const count=end-first,phase=first/fps-part.start
+      if(count<=0)continue
+      const row={id:'overlap_'+part.i,type:'overlap',cutFx:part.c.cutFx}
+      const settings=[...common,'-filter_complex_threads','2']
+      const sides=[],chains=[]
+      for(const [side,shot] of [shots[part.i-1],shots[part.i]].entries()){
+        const source=asset(shot.row.asset)
+        const at=phase+(side?0:shot.len-part.blend)
+        const seekable=source.type==='video'&&!shot.row.reverse&&shot.row.freeze==null&&!shot.row.stabilize
+        let skip=Math.max(0,Math.round(at*fps))
+        if(seekable){
+          const jump=Math.max(0,skip-fps)
+          settings.push(...input,'-ss',dec(shot.row.in+jump*shot.row.speed/fps),'-t',dec((part.blend+1.2)*shot.row.speed+.1),'-i',source.file)
+          skip-=jump
+        }else{
+          settings.push(...shot.settings)
+          if(source.type==='image'||shot.row.freeze!=null)skip=0
+        }
+        sides.push({row:shot.row,at,len:shot.len})
+        chains.push(`[${side}:v:0]${shot.filter},trim=start_frame=${skip},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${dec(part.blend+.2)},format=rgba[v${side}]`)
+      }
+      const decode=[...settings,'-filter_complex',chains.join(';')+';[v0][v1]vstack=inputs=2:shortest=1,format=rgba[v]','-map','[v]','-an','-fps_mode','passthrough','-frames:v',String(count),'-threads','1','-f','rawvideo','pipe:1']
+      jobs.push({row,sw:w,sh:2*h,count,args:decode,phase,sides,duration:part.blend})
+      const idx=inputNo++
+      args.push(...input,'-framerate',String(fps),'-f','image2','-start_number','0','-i',path.join(work,row.id+'-%08d.png'))
+      const insert=add(`[${idx}:v:0]format=yuv420p,setsar=1,settb=AVTB,setpts=PTS-STARTPTS+${first}/${fps}/TB`)
+      video=add(video+insert+`overlay=0:0:repeatlast=1:eof_action=repeat:enable='gte(n,${first})*lt(n,${end})',format=yuv420p`)
+    }
     if(!gif)tracks.push(sound)
   }
   for(const l of S.timeline.program(p)){
@@ -255,7 +288,7 @@ function graph(project,assets,pictures,mode,work='.'){
     const on=`enable='gte(t,${at})*lt(t,${until})'`
     const width=even(w*l.w),height=even(h*l.h)
     const x=Math.round(S.clamp(w*l.x-width/2,0,w-width)),y=Math.round(S.clamp(h*l.y-height/2,0,h-height))
-    if(l.type==='pip'&&l.grade&&!l.motion)l.motion=S.motion.create()
+    if(l.type==='pip'&&(l.grade||S.fx.active(l))&&!l.motion)l.motion=S.motion.create()
     if(l.motion&&l.opacity){
       const first=Math.ceil(l.start*fps-.000001),phase=first/fps-l.start
       let settings=[],sw=1,sh=1

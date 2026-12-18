@@ -175,15 +175,15 @@ function createTimeline(S){
     return [...map.values()]
   }
   function attributes(c){
-    const skip=['id','in','out','start','len','offset','asset','text','track','type','transition','blend','speed','reverse','freeze','off']
+    const skip=['id','in','out','start','len','offset','asset','text','track','type','transition','blend','cutFx','speed','reverse','freeze','off']
     return Object.fromEntries(Object.entries(c).filter(([k])=>!skip.includes(k)))
   }
   function join(p,c){
     const next=c.type?p.layers.find(l=>l!==c&&lane(l)===lane(c)&&Math.abs(l.start-c.start-c.len)<1e-6):p.clips[p.clips.indexOf(c)+1]
     let right=next
-    if(c.motion&&next?.motion){
+    if(c.motion&&next?.motion||c.vfx&&next?.vfx){
       right=S.motion.shift({...next},-(c.type?c.len:S.span(c)))
-      right.motion=S.motion.clean(right.motion)
+      if(right.motion)right.motion=S.motion.clean(right.motion)
     }
     const matches=next&&next.type===c.type&&next.asset===c.asset&&next.text===c.text&&next.speed===c.speed&&next.off===c.off&&
       next.reverse===c.reverse&&next.freeze===c.freeze&&JSON.stringify(attributes(c))===JSON.stringify(attributes(right))
@@ -232,7 +232,9 @@ function createTimeline(S){
     const pos=c.reverse?c.out-(t-x.start)*c.speed:c.in+(t-x.start)*c.speed
     S.split(p,t)
     const still={...c,id:S.id(),in:0,out:len,freeze:pos,volume:0,fade:0,speed:1,transition:'Cut'}
-    if(still.motion)still.motion={...still.motion,keys:[S.motion.key(0,S.motion.sample(still.motion,t-x.start))]}
+    delete still.cutFx
+    if(still.vfx)S.motion.shift(still,t-x.start)
+    if(still.motion)still.motion={...still.motion,keys:[S.motion.key(0,S.motion.sample(c.motion,t-x.start))]}
     delete still.reverse;delete still.stabilize
     p.clips.splice(x.i+1,0,still)
     inherit(p,c.id,still.id)
@@ -249,7 +251,7 @@ function createTimeline(S){
         const j=c.reverse?count-1-i:i
         const x={...c,in:c.in+j*d,out:c.in+(j+1)*d,speed:+(from+(to-from)*i/(count-1)).toFixed(4),fade:0}
         S.motion.shift(x,i*d/c.speed,c.speed/x.speed)
-        if(i){x.id=S.id();x.transition='Cut';inherit(p,c.id,x.id)}
+        if(i){x.id=S.id();x.transition='Cut';delete x.cutFx;inherit(p,c.id,x.id)}
         return x
       })
       p.clips.splice(p.clips.indexOf(c),1,...rows)

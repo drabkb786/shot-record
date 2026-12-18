@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('studioAPI',{
   history:startup=>request('history',startup),
   restore:(key,remove)=>request('restore',key,remove),
   stillFrame:(id,pos)=>request('stillFrame',id,pos),
+  fxPreset:(action,doc)=>request('fxPreset',action,doc),
   look:(action,grade)=>request('look',action,grade),
   subtitle:(action,data)=>request('subtitle',action,data),
   trackMotion:(p,id,box)=>request('trackMotion',p,id,box),

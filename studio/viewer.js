@@ -80,7 +80,7 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   }
   inUse.add(key)
   if(a.type==='image')return el.complete&&el.naturalWidth?el:null
-  const run=playing&&!item.reverse&&item.freeze==null
+  const run=(playing||fxSession?.running)&&!item.reverse&&item.freeze==null
   el.muted=muted||!volume||!run
   el.volume=Math.min(1,volume)
   el.playbackRate=rate
@@ -107,12 +107,13 @@ function fitScreen(){
   canvas.style.width=canvas.width*k+'px'
   canvas.style.height=canvas.height*k+'px'
 }
-let motionSession=null,gradeSession=null
+let motionSession=null,gradeSession=null,fxSession=null
 function gradeFrame(c,g,w,h,t){
   const frame=g.getImageData(0,0,w,h)
   if(gradeSession?.id===c.id)gradeSession.receive(c.grade?new ImageData(frame.data.slice(),w,h):frame,t)
-  if(!c.grade)return
+  if(!c.grade&&!Fx.active(c))return
   Grade.apply(frame.data,w,h,c.grade,t)
+  if(c.vfx)frame.data.set(Fx.apply(frame.data,w,h,c.vfx,t))
   g.putImageData(frame,0,0)
 }
 const canvasBuffer=(w,h)=>{
@@ -172,7 +173,7 @@ function animateLayer(l,offset,w,h,inUse){
   drawMotion(l,offset,w,h)
 }
 function drawClip(part,w,h,inUse,mix){
-    const c=motionRow(part.c),a=asset(c.asset),t=time-part.start
+    const c=motionRow(part.c),a=asset(c.asset),t=(fxSession?.at??time)-part.start
     const opacity=fadeLevel(t,S.span(c),c.fade)
     const track=S.timeline.state(project,'V1')
     const pos=c.freeze??(c.reverse?c.out-t*c.speed-1/project.fps:c.in+t*c.speed)
@@ -186,7 +187,7 @@ function drawClip(part,w,h,inUse,mix){
       ctx.restore()
     }
     if(el){
-      const buffered=c.motion||c.grade||gradeSession?.id===c.id
+      const buffered=c.motion||c.grade||Fx.active(c)||gradeSession?.id===c.id
       const target=buffered?sourceContext(w,h):ctx
       if(buffered){target.fillStyle=project.matte;target.fillRect(0,0,w,h)}
       const sw=el.videoWidth||el.naturalWidth,sh=el.videoHeight||el.naturalHeight
@@ -213,10 +214,19 @@ function drawClip(part,w,h,inUse,mix){
 
 }
 function drawScene(part,w,h,inUse){
-  const t=time-part.start
+  const t=(fxSession?.at??time)-part.start
   if(!part.blend||t>=part.blend)return drawClip(part,w,h,inUse,1)
   const k=S.clamp(t/part.blend,0,1)
-  drawClip(S.sequence(project)[part.i-1],w,h,inUse,1-k)
+  drawClip(S.sequence(fxSession?.project||project)[part.i-1],w,h,inUse,1-k)
+  if(part.c.cutFx&&!S.timeline.state(project,'V1').hidden){
+    const left=ctx.getImageData(0,0,w,h)
+    ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
+    drawClip(part,w,h,inUse,k)
+    const right=ctx.getImageData(0,0,w,h)
+    left.data.set(Fx.cross(left.data,right.data,w,h,part.c.cutFx,k))
+    ctx.putImageData(left,0,0)
+    return
+  }
   ctx.save()
   ctx.beginPath()
   switch(part.c.transition){
@@ -233,15 +243,16 @@ function drawScene(part,w,h,inUse){
 function draw(){
   const [w,h]=S.dimensions(project,Math.min(project.size,540))
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;fitScreen()}
-  const part=S.at(project,time),inUse=new Set()
+  const activeProject=fxSession?.project||project,at=fxSession?.at??time
+  const part=S.at(activeProject,at),inUse=new Set()
   ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)
   if(part){
     drawScene(part,w,h,inUse)
-    for(const original of S.timeline.program(project)){
+    for(const original of S.timeline.program(activeProject)){
       const l=motionRow(original)
-      const offset=time-l.start
+      const offset=at-l.start
       if(offset<0||offset>=l.len)continue
-      if(l.type==='pip'&&!l.motion&&(l.grade||gradeSession?.id===l.id)){
+      if(l.type==='pip'&&!l.motion&&(l.grade||Fx.active(l)||gradeSession?.id===l.id)){
         animateLayer({...l,motion:Motion.create()},offset,w,h,inUse)
         continue
       }
@@ -275,6 +286,7 @@ function draw(){
     }
   }
   motionSession?.refresh()
+  fxSession?.refresh()
   for(const [id,el] of players)if(!inUse.has(id)){
     el.pause?.()
     if(players.size>14){el.removeAttribute('src');el.load?.();players.delete(id)}
