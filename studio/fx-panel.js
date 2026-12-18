@@ -40,7 +40,41 @@ const FxPanel=(()=>{
     let start=0,span=0,part,job=0,loopStart=0,hover=0
     let likes=new Set()
     try{likes=new Set(JSON.parse(localStorage.getItem('studioFxLikes')||'[]').filter(id=>F.byId.has(id)))}catch{}
-    const s=fxSession={id:row.id,project,at:time,running:false,refresh,cancel:()=>close(false),draft}
+    const stills=new Map()
+    let fallback=0,fetching=false
+    const s=fxSession={id:row.id,project,at:time,running:false,refresh,missing,cancel:()=>close(false),draft}
+    function missing(id,source,at){
+      const frame=stills.get(id)
+      if(frame?.at===at)return frame.image
+      s.pending=true
+      if(!s.running&&!fallback&&!fetching){
+        const clock=s.at
+        fallback=setTimeout(async()=>{
+          fallback=0
+          if(fxSession!==s||s.running||!s.pending)return
+          if(s.at!==clock)return drawSoon()
+          fetching=true
+          try{
+            const image=new Image()
+            image.src=await bridge.stillFrame(source,at)
+            await image.decode()
+            if(fxSession===s&&s.at===clock&&!s.running){
+              if(stills.size>=12)stills.delete(stills.keys().next().value)
+              stills.set(id,{at,image})
+            }
+          }catch(e){
+            if(fxSession===s&&s.at===clock&&!s.running){
+              stills.set(id,{at,image:null})
+              status(e.message)
+            }
+          }finally{
+            fetching=false
+            if(fxSession===s)drawSoon()
+          }
+        },320)
+      }
+      return null
+    }
     const cut=()=>mode==='transition'
     const stack=()=>draft.vfx||[]
     const focus=()=>cut()?draft.cutFx:stack()[slot]
@@ -74,7 +108,9 @@ const FxPanel=(()=>{
     el('liked').title='Show favorites'
     el('transition').title=canCut?'Browse transitions':'Choose the second or a later V1 clip to overlap two shots.'
     function stop(){
+      clearTimeout(fallback);fallback=0
       cancelAnimationFrame(job);s.running=false;resetPlayers();el('play').textContent='Play loop'
+      drawSoon()
     }
     function close(save){
       if(busy)return
@@ -95,6 +131,8 @@ const FxPanel=(()=>{
     function refresh(){
       screen.parentElement.setAttribute('aria-busy',String(s.pending))
       if(s.pending)return
+      s.shownAt=s.at
+      clearTimeout(fallback);fallback=0
       if(screen.width!==canvas.width||screen.height!==canvas.height){screen.width=canvas.width;screen.height=canvas.height}
       screen.getContext('2d').drawImage(canvas,0,0)
       slider.value=pos()

@@ -368,7 +368,7 @@ function graph(project,assets,pictures,mode,work='.'){
     nodes.push(tracks.join('')+(tracks.length>1?`amix=inputs=${tracks.length}:duration=first:normalize=0,`:'')+`alimiter=limit=0.96:level=0:latency=1,atrim=${interval||'duration='+dec(total)},asetpts=PTS-STARTPTS[mix]`)
   }
   if(args.join(' ').length>28000)throw Error('Too many long file paths for a Windows command. Export a shorter sequence first.')
-  const encoding=gif?['-loop','0']:['-map','[mix]','-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
+  const encoding=gif?['-loop','0']:['-map','[mix]',...(window?['-r',String(fps),'-fps_mode','cfr']:[]),'-c:v','libx264','-preset',proxy?'ultrafast':'veryfast','-threads','4','-crf',proxy?'25':({Master:'16',High:'20',Compact:'25'})[p.quality],'-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart']
   return {args,jobs,grades,filters:nodes.join(';\n'),encoding,w,h,fps,total:window?.len??total}
 }
 async function render(p,assets,pictures,mode,dest,signal,progress){

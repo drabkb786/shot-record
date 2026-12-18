@@ -80,8 +80,8 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   }
   inUse.add(key)
   if(a.type==='image'){
-    if(fxSession&&!el.complete)fxSession.pending=true
-    return el.complete&&el.naturalWidth?el:null
+    if(el.complete&&el.naturalWidth)return el
+    return fxSession?.missing(item.id,a.id,0)||null
   }
   const run=(playing||fxSession?.running)&&!item.reverse&&item.freeze==null
   el.muted=muted||!volume||!run
@@ -90,9 +90,9 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   if(el.readyState>=1&&Math.abs(el.currentTime-pos)>(run?.19:.012)){
     try{el.currentTime=Math.min(Math.max(pos,0),Math.max(.001,a.duration-.01))}catch{}
   }
-  if(fxSession&&!el.error&&(el.readyState<2||!run&&el.seeking))fxSession.pending=true
   if(run&&el.paused&&!el.ended)el.play().catch(()=>{})
   if(!run&&!el.paused)el.pause()
+  if(fxSession&&a.type==='video'&&(el.readyState<2||!run&&el.seeking||el.error))return fxSession.missing(item.id,a.id,pos)
   return el.readyState>=2&&!(gradeSession?.id===item.id&&el.seeking)?el:null
 }
 function fadeLevel(t,len,amount){

@@ -451,7 +451,7 @@ app.once('browser-window-created',(_,win)=>{
       await fxGroup('Cube')
       await js(`$('[data-preset="t3-0"]').click();true`)
       await fxKnob('seconds',.6)
-      await until('!fxSession.pending&&Math.abs(fxSession.at-.9)<.001&&[...players.values()].filter(v=>v.tagName==="VIDEO"&&v.readyState>=2&&!v.seeking).length>=2')
+      await until('!fxSession.pending&&Math.abs(fxSession.shownAt-.9)<.001')
       await wait(400)
       const cubePreview=await js(`(()=>{const data=$('#fxImage').getContext('2d').getImageData(0,0,854,480).data,v=[]
         for(let y=5;y<480;y+=10)for(let x=5;x<854;x+=10)for(let c=0;c<3;c++)v.push(data[(854*y+x)*4+c])

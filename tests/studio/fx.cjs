@@ -161,6 +161,25 @@ async function test(dir){
   assert.ok(start[0]>1000&&start[1]<80&&end[1]>1000&&end[0]<80)
   assert.ok(incoming[0]>incoming[1]*2&&outgoing[1]>outgoing[0]*2)
   assert.ok(mid.every(x=>x>650)&&Math.abs(mid[0]-mid[1])<180)
+  const marked=structuredClone(p)
+  marked.fps=25
+  marked.clips[0].out=.56
+  marked.clips[1].out=.48
+  marked.clips[1].blend=marked.clips[1].cutFx.seconds=.2
+  const decode=async(name,frames)=>{
+    const result=await render(marked,name)
+    assert.equal(result.frames,frames)
+    const pixels=await ff('-i',file(name),'-an','-vf','scale=192:108','-pix_fmt','rgba','-fps_mode','passthrough','-threads','1','-f','rawvideo','pipe:1')
+    assert.equal(pixels.length,frames*192*108*4)
+    return pixels
+  }
+  const full=await decode('Full.mp4',21)
+  marked.edit={tracks:{},groups:[],from:.28,to:.64,only:true}
+  const range=await decode('Range.mp4',9)
+  const slice=(raw,n)=>raw.subarray(n*192*108*4,(n+1)*192*108*4)
+  const diffs=Array.from({length:9},(_,n)=>mae(slice(full,n+7),slice(range,n)))
+  console.log('FX marked range, 9 decoded frame errors',JSON.stringify(diffs))
+  assert.ok(diffs.every(n=>n<5))
   const short=structuredClone(p)
   short.clips[0].out=.19;short.clips[1].out=.34
   assert.equal(S.sequence(short)[1].blend,0)
