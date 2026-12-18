@@ -1,6 +1,6 @@
 # Noway Shot Studio 1.0.0 Beta 1
 
-This guide describes the public beta. For Studio 2.0 Alpha 7, see [color grading and shot matching](phase-07/README.md), [motion, masks and keying](phase-06/README.md), [multitrack editing](phase-05/README.md), [advanced screen recording](phase-04/README.md), [media management and proxy editing](phase-03/README.md) and [projects and recovery](phase-02/README.md).
+This guide describes the public beta. For Studio 2.0 Alpha 8, see [effects and transitions](phase-08/README.md), [color grading and shot matching](phase-07/README.md), [motion, masks and keying](phase-06/README.md), [multitrack editing](phase-05/README.md), [advanced screen recording](phase-04/README.md), [media management and proxy editing](phase-03/README.md) and [projects and recovery](phase-02/README.md).
 
 ## Install and start
 

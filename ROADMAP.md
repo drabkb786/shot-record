@@ -1,8 +1,8 @@
 # Noway Shot Studio 2.0 roadmap
 
-**Approved 15 December 2026 · Windows PC first · 6 of 15 phases complete · Phase 04 implemented, physical device checks pending**
+**Approved 15 December 2026 · Windows PC first · 7 of 15 phases complete · Phase 04 implemented, physical device checks pending**
 
-**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. The [Phase 06 motion workflow](docs/studio/phase-06/README.md) passed the controlled background replacement, tracking and export checks. The [Phase 07 color workflow](docs/studio/phase-07/README.md) passed shot matching, look reload and scope comparisons. Phase 08 covers effects and transitions.
+**In verification** · [Phase 04 · Advanced screen recording](docs/studio/phase-04/README.md). Windows automation covers recording and replay. The remaining acceptance checks need a physical microphone, PC sound, camera and displays. The [Phase 05 editing workflow](docs/studio/phase-05/README.md) has passed the two-camera acceptance check. The [Phase 06 motion workflow](docs/studio/phase-06/README.md) passed the controlled background replacement, tracking and export checks. The [Phase 07 color workflow](docs/studio/phase-07/README.md) passed shot matching, look reload and scope comparisons. The [Phase 08 effects library](docs/studio/phase-08/README.md) passed catalog, preview, export and audio overlap checks. Phase 09 covers the audio studio.
 
 Use [Studio 1.0.0 Beta 1](https://github.com/drabkb786/shot-record/releases/tag/v1.0.0-beta.1) as the working baseline. The [Studio guide](docs/studio/README.md) describes features available today. The checklist below tracks the work and tests for 2.0, including improvements to existing features.
 
@@ -74,11 +74,13 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
 ## Creative tools
 
-- [ ] **08 · Effects and transitions** — High
+- [x] **08 · Effects and transitions** — High
 
   Build an original preset library with live previews, intensity, timing, speed, direction and saved custom presets. Cover cinematic, glitch, distortion, camera motion, neon, light, retro, VHS, weather, music, blur, artistic and social video styles. Include zoom, spin, shake, cube, page turn, film burn, flash, light leak, liquid, ripple, whip pan, lens, shutter, slide, dissolve, reveal and pixel transitions.
 
   **Completion check** — Render the preset catalog, compare previews with output, verify short-clip behavior and audio overlap, and reopen custom presets without losing settings.
+
+  **Verified on generated media** — [Effects guide and editable project](docs/studio/phase-08/README.md) · [Measurements and checksums](docs/studio/phase-08/TESTS.md) · [Effects engine and panel](https://github.com/drabkb786/shot-record/commit/bd0b677836b7c7454faf6f8c264b8c46e799a277) · [Tested revision](https://github.com/drabkb786/shot-record/commit/b10ad5de7a96c17b46f7bc0e735c55de8a1f0add) · [Windows run](https://github.com/drabkb786/shot-record/actions/runs/50230881149)
 
 - [ ] **09 · Audio studio** — High
 
@@ -132,8 +134,8 @@ Keep the current interface usable as each feature lands. Redesign the workspace 
 
 | Item | Studio 2.0 target |
 | --- | --- |
-| Effect presets | 230+ across ten categories |
-| Transition presets | 100+ |
+| Effect presets | 230+ across ten categories · [260 verified in 13 categories](docs/studio/phase-08/Styles.webp) |
+| Transition presets | 100+ · [108 verified in 18 families](docs/studio/phase-08/Transitions.webp) |
 | Text animations | 100+ |
 | Sound assets | 300+ original or licensed for redistribution |
 | AI tools | 17, with optional model downloads |
