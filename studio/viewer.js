@@ -63,7 +63,7 @@ function mediaAt(item,a,pos,rate,volume,inUse){
     el=document.createElement(a.type==='image'?'img':a.type)
     if(a.type!=='image'){
       el.preload='auto';el.playsInline=true
-      el.onloadedmetadata=el.onloadeddata=el.onseeked=drawSoon
+      el.onloadedmetadata=el.onloadeddata=el.onseeked=el.oncanplay=drawSoon
     }else el.onload=drawSoon
     el.onerror=()=>{
       if(proxy&&a.proxy===proxy){
@@ -79,7 +79,10 @@ function mediaAt(item,a,pos,rate,volume,inUse){
     players.set(key,el)
   }
   inUse.add(key)
-  if(a.type==='image')return el.complete&&el.naturalWidth?el:null
+  if(a.type==='image'){
+    if(fxSession&&!el.complete)fxSession.pending=true
+    return el.complete&&el.naturalWidth?el:null
+  }
   const run=(playing||fxSession?.running)&&!item.reverse&&item.freeze==null
   el.muted=muted||!volume||!run
   el.volume=Math.min(1,volume)
@@ -87,6 +90,7 @@ function mediaAt(item,a,pos,rate,volume,inUse){
   if(el.readyState>=1&&Math.abs(el.currentTime-pos)>(run?.19:.012)){
     try{el.currentTime=Math.min(Math.max(pos,0),Math.max(.001,a.duration-.01))}catch{}
   }
+  if(fxSession&&!el.error&&(el.readyState<2||!run&&el.seeking))fxSession.pending=true
   if(run&&el.paused&&!el.ended)el.play().catch(()=>{})
   if(!run&&!el.paused)el.pause()
   return el.readyState>=2&&!(gradeSession?.id===item.id&&el.seeking)?el:null
@@ -243,6 +247,7 @@ function drawScene(part,w,h,inUse){
 function draw(){
   const [w,h]=S.dimensions(project,Math.min(project.size,540))
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;fitScreen()}
+  if(fxSession)fxSession.pending=false
   const activeProject=fxSession?.project||project,at=fxSession?.at??time
   const part=S.at(activeProject,at),inUse=new Set()
   ctx.fillStyle=project.matte;ctx.fillRect(0,0,w,h)

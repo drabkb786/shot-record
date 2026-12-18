@@ -430,7 +430,8 @@ app.once('browser-window-created',(_,win)=>{
       await wait(650)
       assert.equal(await js('fxSession.running'),true)
       await fxClick('play')
-      await wait(500)
+      await until('!fxSession.pending&&[...document.querySelectorAll(".fxPick")].every(v=>v.offsetHeight<=v.parentNode.clientHeight)')
+      await wait(350)
       await shot('Effects')
       const fxRoundTrip=async(key,remove,file)=>{
         const expr=`JSON.stringify(fxSession.draft.${key})`,before=await js(expr)
@@ -450,7 +451,11 @@ app.once('browser-window-created',(_,win)=>{
       await fxGroup('Cube')
       await js(`$('[data-preset="t3-0"]').click();true`)
       await fxKnob('seconds',.6)
-      await wait(800)
+      await until('!fxSession.pending&&Math.abs(fxSession.at-.9)<.001&&[...players.values()].filter(v=>v.tagName==="VIDEO"&&v.readyState>=2&&!v.seeking).length>=2')
+      await wait(400)
+      const cubePreview=await js(`(()=>{const data=$('#fxImage').getContext('2d').getImageData(0,0,854,480).data,v=[]
+        for(let y=5;y<480;y+=10)for(let x=5;x<854;x+=10)for(let c=0;c<3;c++)v.push(data[(854*y+x)*4+c])
+        return v})()`)
       await shot('Transition')
       const savedCut=await fxRoundTrip('cutFx','clearCut','Cube.nfx')
       await fxClick('apply')
@@ -480,7 +485,9 @@ app.once('browser-window-created',(_,win)=>{
       let fxDiff=0,fxCount=0
       for(let y=5;y<480;y+=10)for(let x=5;x<854;x+=10)for(let c=0;c<3;c++)fxDiff+=Math.abs(fxPixels[(854*y+x)*3+c]-fxSamples[fxCount++])
       log('Installed FX RGB error '+(fxDiff/fxCount).toFixed(3)+' over '+fxCount+' samples')
-      assert.ok(fxDiff/fxCount<10)
+      const cubeDelta=cubePreview.reduce((n,v,i)=>n+Math.abs(v-fxSamples[i]),0)/fxCount
+      log('FX panel versus reopened timeline RGB error '+cubeDelta.toFixed(3))
+      assert.ok(fxDiff/fxCount<10&&cubeDelta<5)
       log('PASS installed FX search, favorites, loop, stack, controls, both presets, undo, redo, project reopen, cube transition, decoded export and audio')
       await js('dismiss();action("new");true')
       await until('!working&&!assets.length')

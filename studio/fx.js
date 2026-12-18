@@ -87,6 +87,18 @@ const Fx=(()=>{
       direction:dirs[i%4],color:'#'+tint.split(' ')[i],seconds:[.55,.7,.48,.35,.95,.42][i],variant:i}
     transitions.push(preset);byId.set(preset.id,preset);byName.set(preset.name,preset)
   }))
+  function controls(p){
+    const m=p.mode,cut=p.kind==='transition'
+    const binary=cut?[0,1,2,9,11,17]:[2,6,8,9,10,11,12,14,28,29,30,31,32,33,35]
+    const axes=cut?[6]:[41,43]
+    const fixed=cut?m===16||m===14&&p.variant!==5:[0,3,7,16,17,23,24,25,26,27,37,40,42,44,45,46,47,50,51].includes(m)
+    return {
+      tint:cut?[2,4,5,6,7,11].includes(m)||m===14&&p.variant===5:![8,9,10,12,13,14,15,28,40,41,42,43,47,48,51].includes(m),
+      timed:cut||![0,16,17,23,24,25,27,40,41,42,43,44,45,46,47,48,50,51].includes(m),
+      scale:!cut||m!==14,
+      direction:fixed?'':binary.includes(m)?'sign':axes.includes(m)?'axis':'all'
+    }
+  }
   function number(v,d,lo,hi){
     if(v===undefined)return d
     if(!Number.isFinite(v)||v<lo||v>hi)throw Error('Preset setting is outside its supported range.')
@@ -181,7 +193,7 @@ const Fx=(()=>{
             glow=.19*l/255;shade=(rnd(i,frame)-.5)*18;break
           case 4:
             z=rnd(Math.floor(x/(px*21)),band+33*(frame>>1))
-            if(z>.61){j=offset(x+(z-.75)*jitter*12,y+dy*px*3,w,h);glow=(z-.6)*.65}
+            if(z>.61){j=offset(x+dx*(z-.75)*jitter*12,y+dy*(z-.75)*jitter*12,w,h);glow=(z-.6)*.65}
             break
           case 5:
             d=px*(4+3*Math.sin(clock+q*5))
@@ -213,7 +225,7 @@ const Fx=(()=>{
             break
           case 14:j=offset(x+w*(X*(cos-1)-Y*sin),y+h*(X*sin+Y*(cos-1)),w,h);break
           case 15:
-            d=Math.tanh(5*Math.sin(clock))*jitter*2
+            d=Math.tanh(5*Math.sin(clock*sign))*jitter*2
             j=offset(x+dx*d-X*jitter*4,y+dy*d-Y*jitter*4,w,h);break
           case 16:R=r*.27;G=g*.27;B=b*.27;glow=edge*1.35;break
           case 17:
@@ -280,8 +292,8 @@ const Fx=(()=>{
             d=Math.hypot(X,Y)-beat*.75
             glow=Math.exp(-Math.abs(d)*48/s)*.89+.33*kick;shade=-l*.12;break
           case 38:
-            z=Math.floor(u*42/s);d=.07+.2*rnd(z,Math.floor(t*o.bpm/60))*(.4+kick*2)+.03*Math.sin(v+z)
-            if(q>1-d&&fract(u*42/s)<.72){glow=.9;shade=-l*.52}else glow=.06*kick
+            z=Math.floor((sign>0?u:1-u)*42/s);d=.07+.2*rnd(z,Math.floor(t*o.bpm/60))*(.4+kick*2)+.03*Math.sin(v+z)
+            if(q>1-d&&fract((sign>0?u:1-u)*42/s)<.72){glow=.9;shade=-l*.52}else glow=.06*kick
             break
           case 39:
             d=Math.sin(phase+u*24/s)*px*10*(.17+kick)
@@ -440,6 +452,6 @@ const Fx=(()=>{
     }
     return result
   }
-  return {groups,families,dirs,effects,transitions,byId,byName,active,supported,clean,make,stack,preset,shift,strength,apply,cross}
+  return {groups,families,dirs,controls,effects,transitions,byId,byName,active,supported,clean,make,stack,preset,shift,strength,apply,cross}
 })()
 if(typeof module!=='undefined')module.exports=Fx

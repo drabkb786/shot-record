@@ -39,7 +39,28 @@ function mae(a,b){
   for(let i=0;i<a.length;i++)if(i%4!==3)sum+=Math.abs(a[i]-b[i])
   return +(sum/(a.length*.75)).toFixed(3)
 }
+function verifyControls(){
+  const w=172,h=96,a=scene(w,h,false),b=scene(w,h,true)
+  let count=0
+  for(const p of [...F.effects,...F.transitions]){
+    const cut=p.kind==='transition',options=F.controls(p)
+    const o={...F.make(p),direction:'Right'}
+    const frame=v=>cut?F.cross(a,b,w,h,v,.357):F.apply(a,w,h,[v],p.group==='Music'?.063:.357)
+    const test=(key,value,other=o[key])=>{
+      assert.ok(!Buffer.from(frame({...o,[key]:value})).equals(Buffer.from(frame({...o,[key]:other}))),p.name+' '+key+' '+value+' has no effect')
+      count++
+    }
+    if(options.tint)test('color','#000000','#ffffff')
+    if(options.scale)test('scale',.5,4)
+    if(options.timed)test('speed',.46,2.7)
+    if(p.group==='Music')test('bpm',60,160)
+    if(['sign','all'].includes(options.direction))test('direction','Left')
+    if(['axis','all'].includes(options.direction))test('direction','Down')
+  }
+  console.log('FX adjustable settings tested',count)
+}
 async function catalog(dir){
+  verifyControls()
   const w=160,h=90,a=scene(w,h,false),b=scene(w,h,true)
   const originals=[],ids=new Set(),names=new Set(),hashes=new Set()
   const specs=[...F.effects,...F.transitions]

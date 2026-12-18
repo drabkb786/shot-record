@@ -93,12 +93,15 @@ const FxPanel=(()=>{
       drawSoon()
     }
     function refresh(){
+      screen.parentElement.setAttribute('aria-busy',String(s.pending))
+      if(s.pending)return
       if(screen.width!==canvas.width||screen.height!==canvas.height){screen.width=canvas.width;screen.height=canvas.height}
       screen.getContext('2d').drawImage(canvas,0,0)
       slider.value=pos()
       $('#fxClock').textContent=S.clock(pos())+' / '+S.clock(span)
     }
     function preview(center=false){
+      s.pending=true
       s.project=compare?project:draftProject
       part=!row.type&&S.sequence(s.project)[index]
       const base=part?part.start:row.start
@@ -178,20 +181,20 @@ const FxPanel=(()=>{
         settings.innerHTML='<h3>'+(cut()?'Transition controls':'Effect controls')+'</h3><p>Pick a preset in the library to adjust it here.</p>'
         return
       }
-      const p=F.byId.get(o.id),m=p.mode
+      const p=F.byId.get(o.id)
       const field=(key,title,low,high,step=.01,factor=1)=>{
         const attrs=`min="${low}" max="${high}" value="${+(o[key]*factor).toFixed(4)}" step="${step}" data-knob="${key}" data-factor="${factor}" aria-label="${title}"`
         return `<label class="fxField"><span>${title}</span><input type="number" ${attrs}><input type="range" ${attrs}></label>`
       }
-      const tint=cut()?[4,5,6,7,11,14].includes(m):![8,9,10,12,13,14,15,30,40,41,42,43,46,47,48,51].includes(m)
-      const direction=cut()?![6,12+2,16].includes(m):![0,3,7,16,17,23,24,25,27,44,45,46,47,50,51].includes(m)
-      const timed=cut()||![0,16,17,23,24,25,27,40,41,42,43,44,45,46,47,48,50,51].includes(m)
-      const scale=cut()?![14].includes(m):![24,38,50].includes(m)
+      const {tint,direction,timed,scale}=F.controls(p)
+      const index=F.dirs.indexOf(o.direction)
+      const choices=direction==='sign'?[[index&2,'Forward'],[(index&2)+1,'Reverse']]:
+        direction==='axis'?[[index%2,'Horizontal'],[index%2+2,'Vertical']]:F.dirs.map((name,i)=>[i,name])
       settings.innerHTML=`<div class="fxRow"><h3>${p.group}</h3><div class="spacer"></div>${b('reset','Reset')}</div>`+
         (cut()?'':`<div class="fxRow fxEdit">${b('off',o.off?'Enable':'Disable')+b('up','↑',slot===0)+b('down','↓',slot===stack().length-1)+b('remove','Remove')}</div>`)+
         field('amount','Intensity %',0,100,1,100)+(cut()?field('seconds','Length · s',.15,3,.01):'')+
         (timed?field('speed',cut()?'Timing curve':'Speed ×',.1,4):'')+(scale?field('scale','Scale ×',.2,4):'')+
-        (direction?`<label class="fxPickValue">Direction<select data-knob="direction">${F.dirs.map(d=>`<option ${o.direction===d?'selected':''}>${d}</option>`).join('')}</select></label>`:'')+
+        (direction?`<label class="fxPickValue">Direction<select data-knob="direction">${choices.map(([i,label])=>`<option value="${F.dirs[i]}" ${index===i?'selected':''}>${label}</option>`).join('')}</select></label>`:'')+
         (tint?`<label class="fxPickValue">Tint<input type="color" data-knob="color" value="${o.color}"></label>`:'')+
         (cut()?'<p>Intensity blends the selected transition with a dissolve. Higher timing values concentrate movement near the middle.</p>':
           (p.group==='Music'?field('bpm','Tempo · BPM',40,240,1)+'<p>Speed multiplies the selected tempo.</p>':'')+
